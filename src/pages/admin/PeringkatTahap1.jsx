@@ -55,13 +55,16 @@ function PeringkatTahap1() {
                   .toUpperCase()
               : 'M'
             return {
-              id: row.sub_id,
+              id: Number(row.sub_id),
               name: row.name,
               initials: initials || 'M',
               nim: row.induk,
               prodi: 'Sistem Informasi',
               angkatan: String(row.year),
-              score: Number(row.total_score || 0),
+              score: Number(row.tahap1_score ?? row.total_score ?? 0),
+              ipkScore: Number(row.ipk_result || 0),
+              skpiScore: Number(row.skpi_result || 0),
+              submittedAt: row.submitted_at || row.created_at || '',
             }
           })
         }
@@ -107,10 +110,22 @@ function PeringkatTahap1() {
   }
 
   const currentRanking = useMemo(() => {
+    const compareStage1 = (a, b) => {
+      if (b.score !== a.score) return b.score - a.score
+      if ((b.ipkScore || 0) !== (a.ipkScore || 0)) return (b.ipkScore || 0) - (a.ipkScore || 0)
+      if ((b.skpiScore || 0) !== (a.skpiScore || 0)) return (b.skpiScore || 0) - (a.skpiScore || 0)
+      if ((a.submittedAt || '') !== (b.submittedAt || '')) {
+        if (!a.submittedAt) return 1
+        if (!b.submittedAt) return -1
+        return String(a.submittedAt).localeCompare(String(b.submittedAt))
+      }
+      return Number(a.id || 0) - Number(b.id || 0)
+    }
+
     if (selectedAngkatan === 'all') {
       const serverAll = Object.values(serverRanking).flat()
       return [...serverAll]
-        .sort((a, b) => b.score - a.score)
+        .sort(compareStage1)
         .map((student, index) => ({
           ...student,
           displayRank: index + 1,
@@ -122,7 +137,7 @@ function PeringkatTahap1() {
       serverRanking[selectedAngkatan].length > 0
     ) {
       return [...serverRanking[selectedAngkatan]]
-        .sort((a, b) => b.score - a.score)
+        .sort(compareStage1)
         .map((student, index) => ({
           ...student,
           displayRank: index + 1,

@@ -38,7 +38,7 @@ function HasilSeleksi() {
               ? Number((tahap1Score + pvScore).toFixed(2))
               : null
             return {
-              id: f.id,
+              id: Number(f.id),
               rank: f.rank,
               initials: f.initials || 'M',
               name: f.name,
@@ -46,6 +46,8 @@ function HasilSeleksi() {
               prodi: 'Sistem Informasi',
               angkatan: String(f.angkatan),
               tahap1: tahap1Score,
+              ipkScore: Number(f.ipk_result || 0),
+              submittedAt: f.submitted_at || f.created_at || '',
               praditaValue: pvScore,
               finalScore,
               status: hasPv
@@ -72,12 +74,23 @@ function HasilSeleksi() {
   const activeFinalists = serverFinalists
 
   const displayedResults = useMemo(() => {
+    const compareFinal = (a, b) => {
+      const scoreA = a.finalScore ?? a.tahap1
+      const scoreB = b.finalScore ?? b.tahap1
+      if (scoreB !== scoreA) return scoreB - scoreA
+      if (b.tahap1 !== a.tahap1) return b.tahap1 - a.tahap1
+      if ((b.ipkScore || 0) !== (a.ipkScore || 0)) return (b.ipkScore || 0) - (a.ipkScore || 0)
+      if ((a.submittedAt || '') !== (b.submittedAt || '')) {
+        if (!a.submittedAt) return 1
+        if (!b.submittedAt) return -1
+        return String(a.submittedAt).localeCompare(String(b.submittedAt))
+      }
+      return Number(a.id || 0) - Number(b.id || 0)
+    }
+
     if (selectedYear === 'all') {
       return [...activeFinalists]
-        .sort(
-          (a, b) =>
-            (b.finalScore ?? b.tahap1) - (a.finalScore ?? a.tahap1)
-        )
+        .sort(compareFinal)
         .map((student, index) => ({
           ...student,
           displayRank: index + 1,
@@ -86,10 +99,7 @@ function HasilSeleksi() {
 
     return activeFinalists
       .filter((student) => String(student.angkatan) === String(selectedYear))
-      .sort(
-        (a, b) =>
-          (b.finalScore ?? b.tahap1) - (a.finalScore ?? a.tahap1)
-      )
+      .sort(compareFinal)
       .map((student, idx) => ({
         ...student,
         displayRank: idx + 1,

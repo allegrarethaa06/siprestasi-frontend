@@ -250,10 +250,12 @@ function StatusVerifikasiTahap1() {
   */
 
   const verificationStatus = portal.verificationStatus
-  const activeKeys = ['ipk', 'skpi', 'prestasi', 'organisasi', 'bahasa']
+  const activeKeys = ['ipk', 'skpi', 'prestasi', 'organisasi', 'bahasa'].filter(
+    (key) => key === 'ipk' || key === 'skpi' || verificationStatus[key] !== 'not-submitted'
+  )
   const revisionCount = activeKeys.filter(key => verificationStatus[key] === 'revision').length
   const verifiedCount = activeKeys.filter(key => verificationStatus[key] === 'verified').length
-  const totalIndicators = activeKeys.length // 5
+  const totalIndicators = activeKeys.length
   const statusLabel = value => ({ verified: 'Terverifikasi', revision: 'Perlu revisi', rejected: 'Ditolak', checking: 'Sedang diverifikasi', 'not-submitted': 'Tidak diajukan' }[value] || 'Belum tersedia')
 
   /*
@@ -467,7 +469,7 @@ function StatusVerifikasiTahap1() {
 
           <div>
             <strong>
-              Ada 1 dokumen yang perlu diperbaiki.
+              Ada {revisionCount} dokumen yang perlu diperbaiki.
             </strong>
 
             <span>

@@ -103,8 +103,8 @@ function StudentProfile() {
       setUploadError('Gunakan format foto JPG atau PNG.')
       return
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setUploadError('Ukuran foto maksimal 5 MB.')
+    if (file.size > 2 * 1024 * 1024) {
+      setUploadError('Ukuran foto maksimal 2 MB.')
       return
     }
 
