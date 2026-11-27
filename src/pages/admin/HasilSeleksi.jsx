@@ -20,6 +20,7 @@ function HasilSeleksi() {
   const [serverFinalists, setServerFinalists] = useState([])
   const [isFinalPublished, setIsFinalPublished] = useState(false)
   const [publishing, setPublishing] = useState(false)
+  const [publishFeedback, setPublishFeedback] = useState(null)
 
   useEffect(() => {
     let cancelled = false
@@ -117,6 +118,7 @@ function HasilSeleksi() {
   const handleTogglePublish = async () => {
     if (publishing) return
     setPublishing(true)
+    setPublishFeedback(null)
     try {
       const res = await publishFinalResults(!isFinalPublished)
       if (res?.data) {
@@ -124,8 +126,15 @@ function HasilSeleksi() {
       } else {
         setIsFinalPublished((v) => !v)
       }
-    } catch {
-      // ignore
+      setPublishFeedback({
+        type: 'success',
+        text: res?.message || 'Status publikasi hasil final diperbarui.',
+      })
+    } catch (err) {
+      setPublishFeedback({
+        type: 'error',
+        text: err?.message || 'Gagal memperbarui status publikasi hasil final.',
+      })
     } finally {
       setPublishing(false)
     }
@@ -165,6 +174,24 @@ function HasilSeleksi() {
               : 'Umumkan Hasil Final ke Mahasiswa'}
         </button>
       </div>
+
+      {publishFeedback && (
+        <div
+          role="alert"
+          style={{
+            marginBottom: '16px',
+            padding: '12px 16px',
+            borderRadius: '10px',
+            fontSize: '13px',
+            fontWeight: 600,
+            background: publishFeedback.type === 'error' ? '#FEF2F2' : '#ECFDF5',
+            border: publishFeedback.type === 'error' ? '1px solid #FECACA' : '1px solid #A7F3D0',
+            color: publishFeedback.type === 'error' ? '#991B1B' : '#065F46',
+          }}
+        >
+          {publishFeedback.text}
+        </div>
+      )}
 
       {/* 4 STAT CARDS */}
       <section className="finexy-stats-row">

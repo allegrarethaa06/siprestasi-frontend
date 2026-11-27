@@ -37,6 +37,7 @@ function VerifyKrs() {
   }, [registrationData, navigate])
 
   const [selectedFile, setSelectedFile] = useState(null)
+  const [fallbackPassword, setFallbackPassword] = useState('')
   const [status, setStatus] = useState('upload')
   const [redirecting, setRedirecting] = useState(false)
   const [krsDetails, setKrsDetails] = useState({
@@ -264,14 +265,20 @@ function VerifyKrs() {
   */
 
   const handleContinue = async () => {
+    const activePassword = registrationData.password || fallbackPassword
+    const activeConfirmPassword = registrationData.confirmPassword || fallbackPassword
     if (!selectedFile || sending.current) return
+    if (!activePassword) {
+      setVerificationIssues([{ type: 'password', title: 'Password diperlukan', message: 'Silakan masukkan kembali password akun Anda sebelum melanjutkan.' }])
+      return
+    }
     sending.current = true
     setVerificationIssues([])
     setStatus('checking')
     const body = new FormData()
     const fields = { nama: registrationData.name, email: registrationData.email, nim: registrationData.nim,
-      no_telp: registrationData.phone, password: registrationData.password,
-      confirm_password: registrationData.confirmPassword, registration_token: registrationData.registration_token }
+      no_telp: registrationData.phone, password: activePassword,
+      confirm_password: activeConfirmPassword, registration_token: registrationData.registration_token }
     for (const [key, value] of Object.entries(fields)) body.append(key, value || '')
     body.append('krs', selectedFile)
     try {
@@ -466,10 +473,38 @@ function VerifyKrs() {
                     Pradita.
                   </p>
 
+                  {!registrationData.password && (
+                    <div style={{ marginTop: '14px', textAlign: 'left' }}>
+                      <label
+                        htmlFor="krs-fallback-password"
+                        style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#374151', marginBottom: '6px' }}
+                      >
+                        Masukkan Kembali Password Akun (karena halaman sempat dimuat ulang)
+                      </label>
+                      <input
+                        id="krs-fallback-password"
+                        type="password"
+                        value={fallbackPassword}
+                        onChange={(e) => setFallbackPassword(e.target.value)}
+                        placeholder="Minimal 8 karakter"
+                        style={{
+                          width: '100%',
+                          height: '42px',
+                          padding: '0 12px',
+                          borderRadius: '10px',
+                          border: '1px solid #D1D5DB',
+                          fontSize: '14px',
+                          boxSizing: 'border-box',
+                        }}
+                      />
+                    </div>
+                  )}
+
                   {selectedFile && (
                     <button
                       type="button"
                       className="primary-button krs-continue-button"
+                      disabled={!registrationData.password && !fallbackPassword}
                       onClick={
                         handleContinue
                       }

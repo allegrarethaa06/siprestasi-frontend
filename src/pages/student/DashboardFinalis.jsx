@@ -228,7 +228,7 @@ function DashboardFinalis() {
                 </div>
               </div>
               <div className="finalis-result-stats">
-                <div><span>Peringkat Tahap 1</span><strong>{tahap1.rank ? `#${tahap1.rank}` : '#1'}</strong></div>
+                <div><span>Peringkat Tahap 1</span><strong>{tahap1.rank ? `#${tahap1.rank}` : '-'}</strong></div>
                 <div><span>Nilai Tahap 1</span><strong>{scoreText(tahap1.score)}</strong></div>
               </div>
             </section>

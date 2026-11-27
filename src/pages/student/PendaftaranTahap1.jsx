@@ -583,8 +583,18 @@ function PendaftaranTahap1() {
     formData.hasOrganisasi !== '' ||
     formData.hasBahasa !== ''
 
+  const hasAtLeastOneCategory =
+    formData.hasPrestasi === 'ya' ||
+    formData.hasOrganisasi === 'ya' ||
+    formData.hasBahasa === 'ya'
+
+  const allSelectedNo =
+    formData.hasPrestasi === 'tidak' &&
+    formData.hasOrganisasi === 'tidak' &&
+    formData.hasBahasa === 'tidak'
+
   const isAllComplete =
-    completedSections === 4
+    completedSections === 4 && hasAtLeastOneCategory
 
   const getRegistrationStatus = () => {
     if (isAllComplete) {
@@ -1602,10 +1612,12 @@ function PendaftaranTahap1() {
           </button>
 
           <div className="registration-next-area">
-            <span>
-              {isAllComplete
-                ? 'Semua bagian sudah lengkap. Lanjutkan ke Review.'
-                : 'Lengkapi seluruh bagian sebelum melanjutkan ke Review.'}
+            <span style={allSelectedNo ? { color: '#DC2626', fontWeight: 600 } : undefined}>
+              {allSelectedNo
+                ? 'Minimal satu kategori (Prestasi, Organisasi, atau Bahasa Asing) wajib diajukan.'
+                : isAllComplete
+                  ? 'Semua bagian sudah lengkap. Lanjutkan ke Review.'
+                  : 'Lengkapi seluruh bagian sebelum melanjutkan ke Review.'}
             </span>
 
             <button

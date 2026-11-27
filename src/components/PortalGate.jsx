@@ -1,4 +1,5 @@
 import StudentTopbar from './student/StudentTopbar'
+import TransitionLoader from './common/TransitionLoader'
 import { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { api } from '../api'
@@ -12,29 +13,51 @@ export default function PortalGate() {
 
   useEffect(() => {
     const controller = new AbortController()
+    setError(null)
     api('portal', { signal: controller.signal })
       .then(response => {
         setResult({ key: location.key, data: mapPortal(response.data) })
         setError(null)
       })
       .catch(reason => {
-        if (reason.name !== 'AbortError') setError(reason)
+        if (reason.name !== 'AbortError') setError({ key: location.key, reason })
       })
     return () => controller.abort()
   }, [location.key, attempt])
 
-  if (error?.status === 401) return <Navigate to="/login" replace />
-  if (error && !result) {
+  const activeError = error?.key === location.key ? error.reason : null
+  if (activeError?.status === 401) return <Navigate to="/login" replace />
+
+  const isSyncedForCurrentRoute = result && result.key === location.key
+  if (activeError && !isSyncedForCurrentRoute) {
     return (
-      <main className="dashboard-container" style={{ padding: '2rem', textAlign: 'center' }}>
-        <p role="alert" style={{ color: '#b91c1c' }}>{error.message}</p>
-        <button onClick={() => { setError(null); setAttempt(n => n + 1) }}>Coba lagi</button>
+      <main className="dashboard-container" style={{ padding: '3rem 1.5rem', textAlign: 'center', fontFamily: "'Titillium Web', sans-serif" }}>
+        <p role="alert" style={{ color: '#b91c1c', marginBottom: '12px', fontWeight: 600 }}>
+          Gagal memuat data terbaru: {activeError.message}
+        </p>
+        <button
+          type="button"
+          onClick={() => { setError(null); setAttempt(n => n + 1) }}
+          style={{
+            padding: '10px 20px',
+            borderRadius: '10px',
+            border: 'none',
+            background: '#7C0E44',
+            color: '#fff',
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          Coba lagi
+        </button>
       </main>
     )
   }
 
-  // Jika data pertama kali belum selesai dimuat, jangan flash teks mentah
-  if (!result) return null
+  // Jangan tampilkan data lama saat berpindah halaman sebelum data terbaru selesai dimuat
+  if (!isSyncedForCurrentRoute) {
+    return <TransitionLoader message="Memuat data terbaru..." />
+  }
 
   const data = result.data
   if (
@@ -47,43 +70,6 @@ export default function PortalGate() {
   return (
     <PortalContext.Provider value={data}>
       <StudentTopbar student={data.student} />
-      {error && (
-        <div
-          role="alert"
-          style={{
-            background: '#FEF2F2',
-            borderBottom: '1px solid #FECACA',
-            color: '#991B1B',
-            padding: '10px 20px',
-            fontSize: '13px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '12px',
-          }}
-        >
-          <span>Gagal menyinkronkan data terbaru ({error.message}).</span>
-          <button
-            type="button"
-            onClick={() => {
-              setError(null)
-              setAttempt((n) => n + 1)
-            }}
-            style={{
-              background: '#991B1B',
-              color: '#fff',
-              border: 'none',
-              borderRadius: '6px',
-              padding: '4px 10px',
-              fontSize: '12px',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            Muat Ulang
-          </button>
-        </div>
-      )}
       <Outlet />
     </PortalContext.Provider>
   )

@@ -79,6 +79,42 @@ function ReviewTahap1() {
     files,
   } = registrationData
 
+  const isPrestasiValid =
+    formData.hasPrestasi === 'tidak' ||
+    (formData.hasPrestasi === 'ya' &&
+      Boolean(formData.namaPrestasi?.trim()) &&
+      Boolean(formData.tingkatPrestasi) &&
+      Boolean(formData.tahunPrestasi) &&
+      Boolean(formData.penyelenggara?.trim()) &&
+      Boolean(files?.prestasi))
+
+  const isOrganisasiValid =
+    formData.hasOrganisasi === 'tidak' ||
+    (formData.hasOrganisasi === 'ya' &&
+      Boolean(formData.namaOrganisasi?.trim()) &&
+      Boolean(formData.tingkatOrganisasi) &&
+      Boolean(formData.jabatan) &&
+      Boolean(formData.periode?.trim()) &&
+      Boolean(files?.organisasi))
+
+  const isBahasaValid =
+    formData.hasBahasa === 'tidak' ||
+    (formData.hasBahasa === 'ya' &&
+      Boolean(formData.bahasa) &&
+      Boolean(formData.tingkatSertifikat) &&
+      Boolean(formData.skor?.trim()) &&
+      Boolean(formData.tanggalTes) &&
+      Boolean(formData.lembagaPenerbit?.trim()) &&
+      Boolean(files?.bahasa))
+
+  const hasAnySelected =
+    formData.hasPrestasi === 'ya' ||
+    formData.hasOrganisasi === 'ya' ||
+    formData.hasBahasa === 'ya'
+
+  const isDraftReadyForSubmit =
+    isPrestasiValid && isOrganisasiValid && isBahasaValid && hasAnySelected
+
   /*
     ============================================
     FORMAT LABEL
@@ -782,17 +818,26 @@ function ReviewTahap1() {
           </div>
         )}
 
+        {!isDraftReadyForSubmit && (
+          <div className="review-error-banner" role="alert" style={{ marginTop: '18px', padding: '14px 16px', borderRadius: '10px', background: '#FFFBEB', border: '1px solid #FDE68A', color: '#92400E', fontSize: '13px', fontWeight: 600 }}>
+            Draft pendaftaran belum lengkap atau minimal satu kategori belum diajukan. Silakan lengkapi data Tahap 1 terlebih dahulu sebelum mengirim.
+          </div>
+        )}
+
         {/* ACTION */}
 
         <section className="review-actions">
           <span>
-            Periksa sekali lagi sebelum mengirim
-            pendaftaran.
+            {isDraftReadyForSubmit
+              ? 'Periksa sekali lagi sebelum mengirim pendaftaran.'
+              : 'Lengkapi formulir dan dokumen yang dipilih pada Tahap 1.'}
           </span>
 
           <button
             type="button"
             className="review-submit-button"
+            disabled={!isDraftReadyForSubmit}
+            style={!isDraftReadyForSubmit ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
             onClick={handleOpenConfirm}
           >
             Kirim Pendaftaran
