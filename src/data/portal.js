@@ -89,8 +89,8 @@ export async function saveApplication(registrationData, submit = false) {
   // Validasi file sebelum menyentuh server
   for (const [key, , enabled] of categories) {
     if (enabled === 'ya' && files[key] instanceof File) {
-      if (files[key].size > 5 * 1024 * 1024) {
-        throw new Error(`Ukuran dokumen ${categoryLabels[key]} melebihi batas 5 MB.`)
+      if (files[key].size > 2 * 1024 * 1024) {
+        throw new Error(`Ukuran dokumen ${categoryLabels[key]} melebihi batas 2 MB.`)
       }
     }
   }
@@ -110,71 +110,85 @@ export async function saveApplication(registrationData, submit = false) {
     }
   }
 
-  // Unggah dokumen lebih dulu; jika ada satu yang gagal, rollback dokumen baru yang sempat terunggah
-  const newlyUploaded = []
-  const deleteOps = []
+  const rawTx =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`
+  const txId = rawTx.replace(/[^a-zA-Z0-9_-]/g, '')
+
+  // Tahap 1: stage seluruh dokumen baru tanpa menimpa dokumen/DB lama;
+  // tunggu Promise.allSettled agar seluruh upload selesai sebelum rollback.
+  const deleteCategories = []
+  const stagedCategories = []
+  const stagedFileEntries = []
   const uploadOps = []
   for (const [key, prefix, enabled, category] of categories) {
     if (enabled !== 'ya') {
       if (snapshot.documents[key] && snapshot.submission.status === 'draft') {
-        deleteOps.push(api(`portal/document/${key}`, { method: 'DELETE' }))
+        deleteCategories.push(key)
       }
       continue
     }
     if (files[key] instanceof File) {
       const uploadKey = `${snapshot.submission.sub_id}:${key}:${category}`
       if (uploadedFiles.get(files[key]) === uploadKey && snapshot.documents[key]) continue
-      const hadExisting = Boolean(snapshot.documents[key])
       const body = new FormData()
+      body.append('tx_id', txId)
       body.append(`${prefix}_cat`, category)
       body.append(`${prefix}_file`, files[key])
+      stagedCategories.push(key)
+      stagedFileEntries.push([files[key], uploadKey])
       uploadOps.push(
-        api(`pengajuan/${key}`, { method: 'POST', body })
-          .then(() => {
-            uploadedFiles.set(files[key], uploadKey)
-            if (!hadExisting) newlyUploaded.push(key)
-          })
-          .catch((err) => {
-            throw new Error(`Gagal mengunggah dokumen ${categoryLabels[key]}: ${err.message}`)
-          })
+        api(`pengajuan/stage/${key}`, { method: 'POST', body }).catch((err) => {
+          throw new Error(`Gagal mengunggah dokumen ${categoryLabels[key]}: ${err.message}`)
+        })
       )
     }
   }
 
   if (uploadOps.length > 0) {
-    try {
-      await Promise.all(uploadOps)
-    } catch (uploadErr) {
-      if (snapshot.submission.status === 'draft' && newlyUploaded.length > 0) {
-        await Promise.allSettled(
-          newlyUploaded.map((k) => api(`portal/document/${k}`, { method: 'DELETE' }))
-        )
-      }
-      throw uploadErr
+    const results = await Promise.allSettled(uploadOps)
+    const failed = results.find((r) => r.status === 'rejected')
+    if (failed) {
+      await Promise.allSettled([api(`pengajuan/stage/${txId}`, { method: 'DELETE' })])
+      throw failed.reason instanceof Error ? failed.reason : new Error(String(failed.reason))
     }
   }
 
-  if (deleteOps.length > 0) {
-    await Promise.all(deleteOps)
+  const isDraft = snapshot.submission?.status === 'draft'
+  const hasRevisi =
+    Boolean(snapshot.submission?.rejection_notes) ||
+    Object.values(snapshot.documents || {}).some(
+      (d) =>
+        d &&
+        (d.pres_status === 'revisi' ||
+          d.org_status === 'revisi' ||
+          d.bah_status === 'revisi')
+    )
+  const shouldSubmit = Boolean(submit && (isDraft || hasRevisi))
+
+  // Tahap 2: commit perubahan dokumen, formData, dan submit secara transaksional di backend;
+  // file lama baru dihapus di server setelah transaksi DB berhasil.
+  try {
+    await api('pengajuan/commit', {
+      method: 'POST',
+      body: {
+        tx_id: txId,
+        form_data: formData,
+        delete_categories: deleteCategories,
+        staged_categories: stagedCategories,
+        submit: shouldSubmit,
+      },
+    })
+  } catch (commitErr) {
+    if (stagedCategories.length > 0) {
+      await Promise.allSettled([api(`pengajuan/stage/${txId}`, { method: 'DELETE' })])
+    }
+    throw commitErr
   }
 
-  // Simpan formData hanya setelah semua upload sukses agar konsisten
-  await api('portal/form', { method: 'PUT', body: formData })
-
-  if (submit) {
-    const isDraft = snapshot.submission?.status === 'draft'
-    const hasRevisi =
-      Boolean(snapshot.submission?.rejection_notes) ||
-      Object.values(snapshot.documents || {}).some(
-        (d) =>
-          d &&
-          (d.pres_status === 'revisi' ||
-            d.org_status === 'revisi' ||
-            d.bah_status === 'revisi')
-      )
-    if (isDraft || hasRevisi) {
-      await api('pengajuan/submit', { method: 'POST' })
-    }
+  for (const [file, uploadKey] of stagedFileEntries) {
+    uploadedFiles.set(file, uploadKey)
   }
 }
 

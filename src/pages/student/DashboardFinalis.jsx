@@ -67,7 +67,7 @@ function DashboardFinalis() {
   const location = useLocation()
   const routeState = location.state || {}
 
-  const { selectionData } = usePortal()
+  const { selectionData, verificationStatus = {} } = usePortal()
   const { student, tahap1, reviewers, finalResult, status } = selectionData
 
   const isNeedPeers = status === SELECTION_STATUS.NEED_PEERS
@@ -80,11 +80,11 @@ function DashboardFinalis() {
   const indicators = [
     {
       id: 'ipk', title: 'IPK', value: `${student.ipk} / 4.00`,
-      detail: 'Data akademik', status: 'verified', Icon: GraduationCap,
+      detail: 'Data akademik', status: verificationStatus.ipk || 'checking', Icon: GraduationCap,
     },
     {
       id: 'skpi', title: 'SKPI', value: student.skpi,
-      detail: 'Data akademik', status: 'verified', Icon: FileText,
+      detail: 'Data akademik', status: verificationStatus.skpi || 'checking', Icon: FileText,
     },
     {
       id: 'prestasi', title: 'Prestasi',
