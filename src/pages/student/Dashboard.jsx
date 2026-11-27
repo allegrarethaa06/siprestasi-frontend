@@ -38,6 +38,40 @@ function Dashboard() {
 
   const stageOneItems = [
     {
+      id: 'ipk',
+      title: 'IPK',
+      value:
+        student.ipk !== undefined && student.ipk !== null && student.ipk !== '-'
+          ? `${Number(student.ipk).toFixed(2)} / 4.00`
+          : 'Belum tersedia',
+      status:
+        student.ipk !== undefined && student.ipk !== null && student.ipk !== '-'
+          ? 'Terverifikasi'
+          : 'Menunggu Data',
+      type:
+        student.ipk !== undefined && student.ipk !== null && student.ipk !== '-'
+          ? 'available'
+          : 'empty',
+      icon: BookOpen,
+    },
+    {
+      id: 'skpi',
+      title: 'SKPI',
+      value:
+        student.skpi !== undefined && student.skpi !== null && student.skpi !== '-'
+          ? `${student.skpi} Poin`
+          : 'Belum tersedia',
+      status:
+        student.skpi !== undefined && student.skpi !== null && student.skpi !== '-'
+          ? 'Terverifikasi'
+          : 'Menunggu Data',
+      type:
+        student.skpi !== undefined && student.skpi !== null && student.skpi !== '-'
+          ? 'available'
+          : 'empty',
+      icon: FileText,
+    },
+    {
       id: 'prestasi',
       title: 'Prestasi',
       value: 'Belum diisi',

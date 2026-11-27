@@ -250,11 +250,10 @@ function StatusVerifikasiTahap1() {
   */
 
   const verificationStatus = portal.verificationStatus
-  // === SEMENTARA: Hitung hanya 3 indikator (Prestasi, Organisasi, Bahasa) hingga 30-01
-  const activeKeys = ['prestasi', 'organisasi', 'bahasa']
+  const activeKeys = ['ipk', 'skpi', 'prestasi', 'organisasi', 'bahasa']
   const revisionCount = activeKeys.filter(key => verificationStatus[key] === 'revision').length
   const verifiedCount = activeKeys.filter(key => verificationStatus[key] === 'verified').length
-  const totalIndicators = activeKeys.length // 3
+  const totalIndicators = activeKeys.length // 5
   const statusLabel = value => ({ verified: 'Terverifikasi', revision: 'Perlu revisi', rejected: 'Ditolak', checking: 'Sedang diverifikasi', 'not-submitted': 'Tidak diajukan' }[value] || 'Belum tersedia')
 
   /*
@@ -494,12 +493,6 @@ function StatusVerifikasiTahap1() {
           </p>
         </div>
 
-        {/* =========================================================
-            SEMENTARA: Kartu IPK & SKPI dinonaktifkan hingga 30-01
-            (data akademik belum diinput oleh Kaprodi).
-            Penilaian hanya Prestasi, Organisasi, dan Bahasa Asing.
-        ========================================================== */}
-        {/*
         <section className="verification-item">
           <div className="verification-item-icon verification-icon-success">
             <GraduationCap size={20} />
@@ -553,7 +546,6 @@ function StatusVerifikasiTahap1() {
             )}
           </div>
         </section>
-        */}
 
         {/* =========================
             PRESTASI

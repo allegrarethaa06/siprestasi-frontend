@@ -140,13 +140,11 @@ function DashboardRanking() {
   */
 
   const indicators = [
-    // SEMENTARA: IPK & SKPI dinonaktifkan hingga 30-01 (revisi dosen/kaprodi)
-    /*
     {
       id: 'ipk',
       title: 'IPK',
       value: `${student.ipk} / 4.00`,
-      detail: '',
+      detail: 'Data akademik',
       status: portal.verificationStatus.ipk,
       Icon: GraduationCap,
     },
@@ -154,12 +152,11 @@ function DashboardRanking() {
     {
       id: 'skpi',
       title: 'SKPI',
-      value: student.skpi,
-      detail: '',
-      status: portal.verificationStatus.ipk,
+      value: `${student.skpi} Poin`,
+      detail: 'Data akademik',
+      status: portal.verificationStatus.skpi,
       Icon: FileText,
     },
-    */
 
     {
       id: 'prestasi',

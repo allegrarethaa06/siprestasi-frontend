@@ -5,7 +5,7 @@ export const PortalContext = createContext(null)
 export const usePortal = () => useContext(PortalContext)
 
 export function mapPortal(data) {
-  const { user, submission: sub, documents: docs, master, score, rank, reviewers, lecturers } = data
+  const { user, submission: sub, documents: docs, master, score, rank, reviewers, lecturers, period, finalists, finalistsByCohort } = data
   const student = { name: user.name, nim: user.induk, email: user.email, angkatan: user.year,
     picture: user.picture_url || null,
     ipk: docs.ipk?.ipk_nilai ?? master?.ipk ?? '-', skpi: docs.skpi?.skpi_nilai ?? master?.skpi ?? '-' }
@@ -15,7 +15,7 @@ export function mapPortal(data) {
   const verificationStatus = { ipk: docs.ipk || master ? 'verified' : 'checking', skpi: docs.skpi || master ? 'verified' : 'checking' }
   for (const [key, prefix, field] of [['prestasi','pres','hasPrestasi'], ['organisasi','org','hasOrganisasi'], ['bahasa','bah','hasBahasa']]) {
     verificationStatus[key] = docs[key] ? statuses[docs[key][`${prefix}_status`]] || 'checking' : 'not-submitted'
-    formData[field] ??= docs[key] ? 'ya' : 'tidak'
+    formData[field] ??= docs[key] ? 'ya' : ''
     if (docs[key]) files[key] = { name: docs[key][`${prefix}_file`], size: 0, url: `/api/portal/document/${key}` }
   }
   const reviewStatus = row => row?.status === 'submitted' ? 'completed' : 'waiting'
@@ -30,29 +30,25 @@ export function mapPortal(data) {
     return { id: person?.user_id, name: person?.name, status: person ? 'ready' : 'waiting', reviewStatus: reviewStatus(row) }
   }
   const completed = reviewers.filter(r => r.status === 'submitted').length
-  // === SEMENTARA: IPK & SKPI dinonaktifkan dari skor (aktif kembali 30-01)
-  // const tahap1Score = score ? Number(score.ipk_result) + Number(score.skpi_result) + Number(score.pres_result) + Number(score.org_result) + Number(score.bah_result) : null
-  const tahap1Score = score ? Number(score.pres_result) + Number(score.org_result) + Number(score.bah_result) : null
+  const tahap1Score = score ? Number(score.ipk_result || 0) + Number(score.skpi_result || 0) + Number(score.pres_result || 0) + Number(score.org_result || 0) + Number(score.bah_result || 0) : null
   const hasPv = score?.pv_result != null
   const pvResultScore = hasPv ? Number(score.pv_result) : null
   const finalTotalScore = hasPv ? Number(score.total_score || (tahap1Score + pvResultScore)) : null
-  const studentRank = rank || 1
+  const studentRank = rank ?? null
+  const isFinalPublished = Boolean(period?.is_final_published)
 
   const selectionData = {
     student,
-    status: hasPv ? 'final_announced' : completed >= 5 ? 'pradita_completed' : peers.length < 3 ? 'need_peers' : reviewers.length ? 'pradita_in_progress' : 'waiting_lecturer',
+    status: isFinalPublished ? 'final_announced' : hasPv ? 'pradita_completed' : completed >= 5 ? 'pradita_completed' : peers.length < 3 ? 'need_peers' : reviewers.length ? 'pradita_in_progress' : 'waiting_lecturer',
     tahap1: { rank: studentRank, score: tahap1Score,
       prestasi: { submitted: !!docs.prestasi, name: formData.namaPrestasi || docs.prestasi?.pres_cat, level: formData.tingkatPrestasi, verificationStatus: verificationStatus.prestasi },
       organisasi: { submitted: !!docs.organisasi, name: formData.namaOrganisasi || docs.organisasi?.org_cat, level: formData.tingkatOrganisasi, position: formData.jabatan, verificationStatus: verificationStatus.organisasi },
       bahasaAsing: { submitted: !!docs.bahasa, language: formData.bahasa, certificate: formData.tingkatSertifikat, score: formData.skor, verificationStatus: verificationStatus.bahasa } },
     reviewers: { peers, kaprodi: lecturer(0), lecturer: lecturer(1), progress: { completed, total: 5 } },
     praditaValue: { score: pvResultScore == null ? null : pvResultScore / 0.15 },
-    finalResult: { announced: hasPv, rank: studentRank, tahap1Score, praditaValueScore: pvResultScore, finalScore: finalTotalScore },
-    finalists: hasPv ? [
-      { name: student.name, nim: student.nim, angkatan: student.angkatan, rank: 1, finalScore: finalTotalScore, tahap1Score, praditaValueScore: pvResultScore, isCurrentStudent: true, photoUrl: student.picture },
-      { name: 'Ahmad Abdul Faqih', nim: '2410102029', angkatan: '2024', rank: 2, finalScore: 57.50 },
-      { name: 'Fransiska Eka Putri Wiriady', nim: '2410102005', angkatan: '2024', rank: 3, finalScore: 55.00 },
-    ] : [],
+    finalResult: { announced: isFinalPublished, rank: studentRank, tahap1Score, praditaValueScore: pvResultScore, finalScore: finalTotalScore },
+    finalists: Array.isArray(finalists) ? finalists : [],
+    finalistsByCohort: finalistsByCohort || {},
   }
   return { ...data, student, verificationStatus, selectionData,
     registrationData: { student, formData, files, submittedAt: sub?.submitted_at ? sub.submitted_at.replace(' ', 'T') + 'Z' : null },
@@ -89,6 +85,7 @@ export async function saveApplication(registrationData, submit = false) {
     if (submit && enabled === 'ya' && !(files[key] instanceof File) && !snapshot.documents[key]) throw new Error(`Unggah dokumen ${key} sebelum mengirim.`)
   }
   await api('portal/form', { method: 'PUT', body: formData })
+  const categoryLabels = { prestasi: 'Prestasi', organisasi: 'Organisasi', bahasa: 'Bahasa Asing' }
   const uploadOps = []
   for (const [key, prefix, enabled, category] of categories) {
     if (enabled !== 'ya') {
@@ -102,12 +99,16 @@ export async function saveApplication(registrationData, submit = false) {
       body.append(`${prefix}_cat`, category)
       body.append(`${prefix}_file`, files[key])
       uploadOps.push(
-        api(`pengajuan/${key}`, { method: 'POST', body }).then(() => {
-          uploadedFiles.set(files[key], uploadKey)
-        })
+        api(`pengajuan/${key}`, { method: 'POST', body })
+          .then(() => {
+            uploadedFiles.set(files[key], uploadKey)
+          })
+          .catch((err) => {
+            throw new Error(`Gagal mengunggah dokumen ${categoryLabels[key] || key}: ${err.message} (Data lainnya tetap tersimpan sebagai draft).`)
+          })
       )
     } else if (submit && !snapshot.documents[key]) {
-      throw new Error(`Unggah dokumen ${key} sebelum menyimpan.`)
+      throw new Error(`Unggah dokumen ${categoryLabels[key] || key} sebelum menyimpan.`)
     }
   }
   if (uploadOps.length > 0) {

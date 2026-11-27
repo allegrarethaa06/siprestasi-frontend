@@ -1,4 +1,4 @@
-import { saveApplication } from '../../data/portal'
+import { saveApplication, usePortal } from '../../data/portal'
 import { useState } from 'react'
 import {
   useLocation,
@@ -35,8 +35,10 @@ function ReviewTahap1() {
     ============================================
   */
 
+  const portal = usePortal()
   const registrationData =
-    location.state?.registrationData
+    location.state?.registrationData ||
+    (portal?.submission ? portal.registrationData : null)
 
   /*
     ============================================

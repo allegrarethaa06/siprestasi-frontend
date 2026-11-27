@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 
 import AdminShell from '../../components/admin/AdminShell'
-import { fetchAdminFinalists } from '../../data/admin'
+import { fetchAdminFinalists, publishFinalResults } from '../../data/admin'
 
 import './HasilSeleksi.css'
 
@@ -18,11 +18,16 @@ function HasilSeleksi() {
   const navigate = useNavigate()
   const [selectedYear, setSelectedYear] = useState('2024')
   const [serverFinalists, setServerFinalists] = useState([])
+  const [isFinalPublished, setIsFinalPublished] = useState(false)
+  const [publishing, setPublishing] = useState(false)
 
   useEffect(() => {
     let cancelled = false
     fetchAdminFinalists()
       .then((res) => {
+        if (!cancelled && res?.periode) {
+          setIsFinalPublished(Boolean(res.periode.is_final_published))
+        }
         if (!cancelled && res?.data && res.data.length > 0) {
           const mapped = res.data.map((f) => {
             const hasPv = f.pv_result !== null && f.pv_result !== undefined
@@ -109,16 +114,56 @@ function HasilSeleksi() {
 
   const winner = displayedResults[0]
 
+  const handleTogglePublish = async () => {
+    if (publishing) return
+    setPublishing(true)
+    try {
+      const res = await publishFinalResults(!isFinalPublished)
+      if (res?.data) {
+        setIsFinalPublished(Boolean(res.data.is_final_published))
+      } else {
+        setIsFinalPublished((v) => !v)
+      }
+    } catch {
+      // ignore
+    } finally {
+      setPublishing(false)
+    }
+  }
+
   return (
     <AdminShell>
       {/* PAGE HEADER */}
-      <div className="finexy-page-header">
+      <div className="finexy-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
         <div>
           <h1>Hasil Akhir Seleksi</h1>
           <p>
             Rekapitulasi nilai gabungan Tahap 1 dan Pradita Value (Tahap 2) untuk penentuan Mahasiswa Berprestasi.
           </p>
         </div>
+
+        <button
+          type="button"
+          className="finexy-btn-solid"
+          disabled={publishing}
+          onClick={handleTogglePublish}
+          style={{
+            padding: '10px 18px',
+            borderRadius: '10px',
+            border: isFinalPublished ? '1px solid #D1D5DB' : 'none',
+            background: isFinalPublished ? '#F3F4F6' : '#7C0E44',
+            color: isFinalPublished ? '#374151' : '#FFFFFF',
+            fontWeight: 700,
+            fontSize: '13px',
+            cursor: publishing ? 'wait' : 'pointer',
+          }}
+        >
+          {publishing
+            ? 'Memproses...'
+            : isFinalPublished
+              ? 'Tarik Pengumuman Final'
+              : 'Umumkan Hasil Final ke Mahasiswa'}
+        </button>
       </div>
 
       {/* 4 STAT CARDS */}

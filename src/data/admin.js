@@ -84,3 +84,10 @@ export async function closeSelectionPeriod() {
     method: 'POST',
   })
 }
+
+export async function publishFinalResults(published = true) {
+  return api('periode/publish-final', {
+    method: 'POST',
+    body: { published },
+  })
+}

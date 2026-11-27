@@ -47,6 +47,43 @@ export default function PortalGate() {
   return (
     <PortalContext.Provider value={data}>
       <StudentTopbar student={data.student} />
+      {error && (
+        <div
+          role="alert"
+          style={{
+            background: '#FEF2F2',
+            borderBottom: '1px solid #FECACA',
+            color: '#991B1B',
+            padding: '10px 20px',
+            fontSize: '13px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '12px',
+          }}
+        >
+          <span>Gagal menyinkronkan data terbaru ({error.message}).</span>
+          <button
+            type="button"
+            onClick={() => {
+              setError(null)
+              setAttempt((n) => n + 1)
+            }}
+            style={{
+              background: '#991B1B',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '6px',
+              padding: '4px 10px',
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Muat Ulang
+          </button>
+        </div>
+      )}
       <Outlet />
     </PortalContext.Provider>
   )

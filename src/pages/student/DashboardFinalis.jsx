@@ -78,8 +78,6 @@ function DashboardFinalis() {
   const praditaCompleted = isPraditaCompleted || isFinalAnnounced
 
   const indicators = [
-    // SEMENTARA: IPK & SKPI dinonaktifkan hingga 30-01
-    /*
     {
       id: 'ipk', title: 'IPK', value: `${student.ipk} / 4.00`,
       detail: 'Data akademik', status: 'verified', Icon: GraduationCap,
@@ -88,7 +86,6 @@ function DashboardFinalis() {
       id: 'skpi', title: 'SKPI', value: student.skpi,
       detail: 'Data akademik', status: 'verified', Icon: FileText,
     },
-    */
     {
       id: 'prestasi', title: 'Prestasi',
       value: tahap1.prestasi.submitted ? tahap1.prestasi.name : 'Tidak diajukan',
