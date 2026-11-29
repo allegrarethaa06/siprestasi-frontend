@@ -1,34 +1,64 @@
-import { useEffect, useMemo, useState } from 'react'
-
-import SuperadminNavbar from '../../components/superadmin/SuperadminNavbar'
-import SuperadminHeader from '../../components/superadmin/SuperadminHeader'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  fetchUsers,
+  CheckCircle2,
+  Filter,
+  Plus,
+  Search,
+  ShieldCheck,
+  Trash2,
+  UserCheck,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react'
+
+import AdminShell, { usePortalShell } from '../../components/admin/AdminShell'
+import {
   createSuperadminUser,
+  deleteSuperadminUser,
+  fetchUsers,
   updateSuperadminUserRole,
   updateSuperadminUserStatus,
 } from '../../data/superadmin'
 
-import './KelolaPengguna.css'
-
+const ROLE_LABELS = {
+  superadmin: 'Superadmin',
+  admin: 'Administrator',
+  dosen: 'Dosen',
+  mahasiswa: 'Mahasiswa',
+}
 
 function KelolaPengguna() {
+  const { user: currentUser } = usePortalShell()
   const [users, setUsers] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [feedback, setFeedback] = useState(null)
 
-  useEffect(() => {
-    let cancelled = false
+  const [search, setSearch] = useState('')
+  const [roleFilter, setRoleFilter] = useState('Semua Role')
+  const [statusFilter, setStatusFilter] = useState('Semua Status')
+
+  // Modal state: null | 'add' | 'edit' | 'status' | 'delete'
+  const [modalType, setModalType] = useState(null)
+  const [selectedUser, setSelectedUser] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
+
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    role: 'admin',
+    induk: '',
+    year: String(new Date().getFullYear()),
+    is_kaprodi: false,
+    password: '',
+  })
+
+  const loadUsers = useCallback(() => {
+    setLoading(true)
     fetchUsers({ per_page: 100 })
       .then((res) => {
-        if (!cancelled && res?.data) {
+        if (Array.isArray(res?.data)) {
           const mapped = res.data.map((u) => {
-            const roleLabel =
-              u.role === 'superadmin'
-                ? 'Superadmin'
-                : u.role === 'admin'
-                  ? 'Administrator'
-                  : u.role === 'dosen'
-                    ? 'Dosen'
-                    : 'Mahasiswa'
             const initials = u.name
               ? u.name
                   .split(' ')
@@ -39,465 +69,67 @@ function KelolaPengguna() {
                   .toUpperCase()
               : 'U'
             return {
-              id: u.user_id,
+              id: Number(u.user_id),
               initials: initials || 'U',
-              name: u.name,
-              email: u.email,
-              role: roleLabel,
-              status: u.is_active ? 'Aktif' : 'Nonaktif',
-              lastActive: u.created_at
+              name: u.name || '-',
+              email: u.email || '-',
+              induk: u.induk || '-',
+              year: u.year || '-',
+              roleKey: u.role || 'mahasiswa',
+              roleLabel: ROLE_LABELS[u.role] || u.role || '-',
+              isKaprodi: Boolean(u.is_kaprodi),
+              isActive: Boolean(u.is_active),
+              statusLabel: u.is_active ? 'Aktif' : 'Nonaktif',
+              createdAt: u.created_at
                 ? new Date(u.created_at).toLocaleDateString('id-ID', {
                     day: '2-digit',
                     month: 'short',
                     year: 'numeric',
                   })
-                : 'Belum pernah login',
-              accountCode: null,
+                : '-',
             }
           })
           setUsers(mapped)
         }
       })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
+      .catch((err) => {
+        setFeedback({
+          type: 'error',
+          text: err?.message || 'Gagal memuat daftar pengguna.',
+        })
+      })
+      .finally(() => setLoading(false))
   }, [])
 
-  const [search, setSearch] = useState('')
-  const [roleFilter, setRoleFilter] =
-    useState('Semua Role')
-  const [statusFilter, setStatusFilter] =
-    useState('Semua Status')
-
-
-  /* =========================
-     USER FORM MODAL
-  ========================= */
-
-  const [showUserModal, setShowUserModal] =
-    useState(false)
-
-  const [modalMode, setModalMode] =
-    useState('add')
-
-  const [editingUser, setEditingUser] =
-    useState(null)
-
-
-  /* =========================
-     STATUS MODAL
-  ========================= */
-
-  const [showConfirmModal, setShowConfirmModal] =
-    useState(false)
-
-  const [selectedUser, setSelectedUser] =
-    useState(null)
-
-
-  /* =========================
-     ACCOUNT CODE MODAL
-  ========================= */
-
-  const [showCodeModal, setShowCodeModal] =
-    useState(false)
-
-  const [codeUser, setCodeUser] =
-    useState(null)
-
-  const [codeModalMode, setCodeModalMode] =
-    useState('created')
-
-  const [codeCopied, setCodeCopied] =
-    useState(false)
-
-
-  /* =========================
-     FORM
-  ========================= */
-
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    role: 'Administrator',
-  })
-
-
-  /* =========================
-     SUMMARY
-  ========================= */
+  useEffect(() => {
+    loadUsers()
+  }, [loadUsers])
 
   const totalUsers = users.length
-
-
   const adminCount = users.filter(
-    (user) => user.role === 'Administrator'
+    (u) => u.roleKey === 'admin' || u.roleKey === 'superadmin'
   ).length
-
-
-  const activeCount = users.filter(
-    (user) => user.status === 'Aktif'
-  ).length
-
-
-  const pendingCount = users.filter(
-    (user) =>
-      user.status === 'Menunggu Aktivasi'
-  ).length
-
-
-  /* =========================
-     FILTER
-  ========================= */
+  const dosenCount = users.filter((u) => u.roleKey === 'dosen').length
+  const activeCount = users.filter((u) => u.isActive).length
 
   const filteredUsers = useMemo(() => {
-    const keyword =
-      search.toLowerCase().trim()
-
-    return users.filter((user) => {
+    const keyword = search.toLowerCase().trim()
+    return users.filter((u) => {
       const matchSearch =
-        user.name
-          .toLowerCase()
-          .includes(keyword) ||
-        user.email
-          .toLowerCase()
-          .includes(keyword)
-
+        !keyword ||
+        u.name.toLowerCase().includes(keyword) ||
+        u.email.toLowerCase().includes(keyword) ||
+        String(u.induk).toLowerCase().includes(keyword)
 
       const matchRole =
-        roleFilter === 'Semua Role' ||
-        user.role === roleFilter
-
+        roleFilter === 'Semua Role' || u.roleKey === roleFilter
 
       const matchStatus =
-        statusFilter === 'Semua Status' ||
-        user.status === statusFilter
+        statusFilter === 'Semua Status' || u.statusLabel === statusFilter
 
-
-      return (
-        matchSearch &&
-        matchRole &&
-        matchStatus
-      )
+      return matchSearch && matchRole && matchStatus
     })
-  }, [
-    users,
-    search,
-    roleFilter,
-    statusFilter,
-  ])
-
-
-  /* =========================
-     ACCOUNT CODE
-  ========================= */
-
-  const generateAccountCode = (role) => {
-    const prefix =
-      role === 'Superadmin'
-        ? 'SA'
-        : 'ADM'
-
-    const randomNumber =
-      Math.floor(
-        100000 +
-        Math.random() * 900000
-      )
-
-    return `${prefix}-${randomNumber}`
-  }
-
-
-  const openCodeModal = (user) => {
-    setCodeUser(user)
-    setCodeModalMode('view')
-    setCodeCopied(false)
-    setShowCodeModal(true)
-  }
-
-
-  const closeCodeModal = () => {
-    setShowCodeModal(false)
-    setCodeUser(null)
-    setCodeCopied(false)
-  }
-
-
-  const handleCopyCode = async () => {
-    if (!codeUser?.accountCode) {
-      return
-    }
-
-    try {
-      await navigator.clipboard.writeText(
-        codeUser.accountCode
-      )
-
-      setCodeCopied(true)
-    } catch {
-      setCodeCopied(false)
-    }
-  }
-
-
-  /* =========================
-     ADD USER
-  ========================= */
-
-  const openAddModal = () => {
-    setModalMode('add')
-    setEditingUser(null)
-
-    setFormData({
-      name: '',
-      email: '',
-      role: 'Administrator',
-    })
-
-    setShowUserModal(true)
-  }
-
-
-  /* =========================
-     EDIT USER
-  ========================= */
-
-  const openEditModal = (user) => {
-    setModalMode('edit')
-    setEditingUser(user)
-
-    setFormData({
-      name: user.name,
-      email: user.email,
-      role: user.role,
-    })
-
-    setShowUserModal(true)
-  }
-
-
-  /* =========================
-     SAVE USER
-  ========================= */
-
-  const handleSaveUser = async () => {
-    if (
-      !formData.name.trim() ||
-      !formData.email.trim()
-    ) {
-      return
-    }
-
-
-    /* ADD */
-
-    if (modalMode === 'add') {
-      const backendRole = formData.role === 'Superadmin' ? 'superadmin' : 'admin'
-      const initials =
-        formData.name
-          .split(' ')
-          .filter(Boolean)
-          .slice(0, 2)
-          .map(
-            (word) =>
-              word.charAt(0)
-          )
-          .join('')
-          .toUpperCase()
-
-
-      const accountCode =
-        generateAccountCode(
-          formData.role
-        )
-
-
-      try {
-        await createSuperadminUser({
-          name: formData.name.trim(),
-          email: formData.email.trim(),
-          role: backendRole,
-        })
-      } catch (err) {
-        console.warn('createSuperadminUser API notice:', err)
-      }
-
-      const newUser = {
-        id: Date.now(),
-
-        initials,
-
-        name:
-          formData.name.trim(),
-
-        email:
-          formData.email.trim(),
-
-        role:
-          formData.role,
-
-        status:
-          'Menunggu Aktivasi',
-
-        lastActive:
-          'Belum pernah login',
-
-        accountCode,
-      }
-
-
-      setUsers(
-        (currentUsers) => [
-          ...currentUsers,
-          newUser,
-        ]
-      )
-
-
-      setShowUserModal(false)
-
-      setCodeUser(newUser)
-      setCodeModalMode('created')
-      setCodeCopied(false)
-      setShowCodeModal(true)
-
-      return
-    }
-
-
-    /* EDIT */
-
-    if (
-      modalMode === 'edit' &&
-      editingUser
-    ) {
-      const backendRole = formData.role === 'Superadmin' ? 'superadmin' : 'admin'
-      try {
-        await updateSuperadminUserRole(editingUser.id, { role: backendRole })
-      } catch (err) {
-        console.warn('updateSuperadminUserRole API notice:', err)
-      }
-
-      setUsers(
-        (currentUsers) =>
-          currentUsers.map(
-            (user) => {
-              if (
-                user.id !==
-                editingUser.id
-              ) {
-                return user
-              }
-
-
-              const initials =
-                formData.name
-                  .split(' ')
-                  .filter(Boolean)
-                  .slice(0, 2)
-                  .map(
-                    (word) =>
-                      word.charAt(0)
-                  )
-                  .join('')
-                  .toUpperCase()
-
-
-              return {
-                ...user,
-
-                initials,
-
-                name:
-                  formData.name.trim(),
-
-                email:
-                  formData.email.trim(),
-
-                role:
-                  formData.role,
-              }
-            }
-          )
-      )
-    }
-
-
-    setShowUserModal(false)
-    setEditingUser(null)
-  }
-
-
-  /* =========================
-     STATUS
-  ========================= */
-
-  const openStatusConfirm = (
-    user
-  ) => {
-    setSelectedUser(user)
-    setShowConfirmModal(true)
-  }
-
-
-  const handleToggleStatus = async () => {
-    if (!selectedUser) {
-      return
-    }
-
-
-    /*
-      Menunggu Aktivasi tidak
-      diubah manual menjadi Aktif.
-      Aktivasi dilakukan oleh
-      pengguna melalui Login.
-    */
-
-    if (
-      selectedUser.status ===
-      'Menunggu Aktivasi'
-    ) {
-      return
-    }
-
-    const nextIsActive = selectedUser.status !== 'Aktif'
-    try {
-      await updateSuperadminUserStatus(selectedUser.id, nextIsActive)
-    } catch (err) {
-      console.warn('updateSuperadminUserStatus API notice:', err)
-    }
-
-    setUsers(
-      (currentUsers) =>
-        currentUsers.map(
-          (user) =>
-            user.id ===
-            selectedUser.id
-
-              ? {
-                  ...user,
-
-                  status:
-                    user.status ===
-                    'Aktif'
-                      ? 'Nonaktif'
-                      : 'Aktif',
-                }
-
-              : user
-        )
-    )
-
-
-    setShowConfirmModal(false)
-    setSelectedUser(null)
-  }
-
-
-  /* =========================
-     RESET FILTER
-  ========================= */
+  }, [users, search, roleFilter, statusFilter])
 
   const resetFilters = () => {
     setSearch('')
@@ -505,1004 +137,659 @@ function KelolaPengguna() {
     setStatusFilter('Semua Status')
   }
 
+  const openAddModal = () => {
+    setSelectedUser(null)
+    setFormData({
+      name: '',
+      email: '',
+      role: 'admin',
+      induk: '',
+      year: String(new Date().getFullYear()),
+      is_kaprodi: false,
+      password: '',
+    })
+    setModalType('add')
+  }
+
+  const openEditModal = (u) => {
+    setSelectedUser(u)
+    setFormData({
+      name: u.name,
+      email: u.email,
+      role: u.roleKey,
+      induk: u.induk === '-' ? '' : String(u.induk),
+      year: u.year === '-' ? '' : String(u.year),
+      is_kaprodi: u.isKaprodi,
+      password: '',
+    })
+    setModalType('edit')
+  }
+
+  const handleSaveUser = async (e) => {
+    e.preventDefault()
+    setSubmitting(true)
+    setFeedback(null)
+
+    try {
+      if (modalType === 'add') {
+        const payload = {
+          name: formData.name.trim(),
+          email: formData.email.trim(),
+          role: formData.role,
+          induk: formData.induk.trim() || null,
+          year: formData.year.trim() || String(new Date().getFullYear()),
+          is_kaprodi: formData.role === 'dosen' ? Boolean(formData.is_kaprodi) : false,
+        }
+        if (formData.password.trim()) {
+          payload.password = formData.password
+        }
+        await createSuperadminUser(payload)
+        setFeedback({
+          type: 'success',
+          text: `Akun ${payload.name} (${ROLE_LABELS[payload.role]}) berhasil ditambahkan.`,
+        })
+      } else if (modalType === 'edit' && selectedUser) {
+        await updateSuperadminUserRole(selectedUser.id, {
+          role: formData.role,
+          is_kaprodi: formData.role === 'dosen' ? Boolean(formData.is_kaprodi) : false,
+        })
+        setFeedback({
+          type: 'success',
+          text: `Hak akses ${selectedUser.name} berhasil diperbarui.`,
+        })
+      }
+
+      setModalType(null)
+      setSelectedUser(null)
+      loadUsers()
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Gagal menyimpan data pengguna.',
+      })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleConfirmToggleStatus = async () => {
+    if (!selectedUser) return
+    setSubmitting(true)
+    setFeedback(null)
+    try {
+      const nextActive = !selectedUser.isActive
+      await updateSuperadminUserStatus(selectedUser.id, nextActive)
+      setFeedback({
+        type: 'success',
+        text: `Status ${selectedUser.name} berhasil diubah menjadi ${nextActive ? 'Aktif' : 'Nonaktif'}.`,
+      })
+      setModalType(null)
+      setSelectedUser(null)
+      loadUsers()
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Gagal mengubah status pengguna.',
+      })
+      setModalType(null)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!selectedUser) return
+    setSubmitting(true)
+    setFeedback(null)
+    try {
+      await deleteSuperadminUser(selectedUser.id)
+      setFeedback({
+        type: 'success',
+        text: `Akun ${selectedUser.name} berhasil dihapus (soft delete).`,
+      })
+      setModalType(null)
+      setSelectedUser(null)
+      loadUsers()
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Gagal menghapus pengguna.',
+      })
+      setModalType(null)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const summaryCards = [
+    {
+      title: 'Total Pengguna',
+      value: totalUsers,
+      badge: 'Semua Role',
+      badgeType: 'neutral',
+      footer: 'Seluruh akun terdaftar di sistem',
+      onClick: resetFilters,
+      Icon: Users,
+    },
+    {
+      title: 'Admin & Superadmin',
+      value: adminCount,
+      badge: 'Pengelola',
+      badgeType: 'rose',
+      footer: 'Administrator & Superadmin',
+      onClick: () => setRoleFilter('admin'),
+      Icon: ShieldCheck,
+    },
+    {
+      title: 'Dosen Penilai',
+      value: dosenCount,
+      badge: 'Evaluator',
+      badgeType: 'amber',
+      footer: 'Dosen & Kaprodi Pradita Value',
+      onClick: () => setRoleFilter('dosen'),
+      Icon: UserCheck,
+    },
+    {
+      title: 'Akun Aktif',
+      value: activeCount,
+      badge: `${totalUsers > 0 ? Math.round((activeCount / totalUsers) * 100) : 0}% Aktif`,
+      badgeType: 'green',
+      footer: 'Dapat login ke portal',
+      onClick: () => setStatusFilter('Aktif'),
+      Icon: CheckCircle2,
+    },
+  ]
 
   return (
-    <div className="manage-users-page">
+    <AdminShell
+      searchValue={search}
+      onSearchChange={setSearch}
+      searchPlaceholder="Cari nama, email, atau NIM/NIDN..."
+    >
+      {/* PAGE HEADER */}
+      <div className="finexy-page-header">
+        <div>
+          <h1>Kelola Pengguna &amp; Hak Akses</h1>
+          <p>
+            Tambah pengguna baru, ubah peran Admin/Dosen/Superadmin, atau aktifkan dan nonaktifkan akun.
+          </p>
+        </div>
 
-      {/* =========================
-          HEADER
-      ========================= */}
-
-      <div className="admin-top-section">
-
-        <SuperadminNavbar />
-
-        <SuperadminHeader
-          title="Kelola Pengguna"
-          description="Kelola akun administrator dan hak akses pengguna SIPRESTASI."
-          metaStage="Manajemen Akun"
-          metaInfo={`${totalUsers} pengguna terdaftar`}
-          actionLabel="Tambah Pengguna"
-          onActionClick={
-            openAddModal
-          }
-        />
-
+        <div className="finexy-header-controls">
+          <button
+            type="button"
+            className="finexy-stage-btn primary"
+            onClick={openAddModal}
+          >
+            <Plus size={15} />
+            <span>Tambah Pengguna</span>
+          </button>
+        </div>
       </div>
 
+      {feedback && (
+        <div className={`finexy-alert-banner ${feedback.type}`}>
+          <span>{feedback.text}</span>
+          <button type="button" onClick={() => setFeedback(null)}>
+            ✕
+          </button>
+        </div>
+      )}
 
-      {/* =========================
-          CONTENT
-      ========================= */}
+      {/* 4 STAT CARDS */}
+      <section className="finexy-stats-row">
+        {summaryCards.map((card) => {
+          const IconComp = card.Icon
+          return (
+            <article
+              key={card.title}
+              className="finexy-stat-card"
+              style={{ cursor: 'pointer' }}
+              onClick={card.onClick}
+            >
+              <div className="finexy-stat-top">
+                <span>{card.title}</span>
+                <div className="finexy-stat-icon">
+                  <IconComp size={18} />
+                </div>
+              </div>
+              <div className="finexy-stat-middle">
+                <strong>{card.value}</strong>
+                <span className={`finexy-stat-badge ${card.badgeType}`}>
+                  {card.badge}
+                </span>
+              </div>
+              <p className="finexy-stat-foot">{card.footer}</p>
+            </article>
+          )
+        })}
+      </section>
 
-      <main className="manage-users-content">
-
-        {/* SUMMARY */}
-
-        <section className="manage-users-summary-grid">
-
-          <SummaryCard
-            title="Total Pengguna"
-            value={totalUsers}
-            description="Seluruh akun terdaftar"
-            icon={<UsersIcon />}
-          />
-
-
-          <SummaryCard
-            title="Administrator"
-            value={adminCount}
-            description="Akun administrator"
-            icon={<AdminIcon />}
-          />
-
-
-          <SummaryCard
-            title="Akun Aktif"
-            value={activeCount}
-            description="Pengguna aktif"
-            icon={<ActiveIcon />}
-          />
-
-
-          <SummaryCard
-            title="Menunggu Aktivasi"
-            value={pendingCount}
-            description="Akun belum diaktifkan"
-            icon={<PendingIcon />}
-          />
-
-        </section>
-
-
-        {/* =========================
-            USER SECTION
-        ========================= */}
-
-        <section className="manage-users-section">
-
-          <div className="manage-users-section-heading">
-
-            <div>
-
-              <h2>
-                Daftar Pengguna
-              </h2>
-
-              <p>
-                Kelola akun dan akses administrator SIPRESTASI.
-              </p>
-
-            </div>
-
-
-            <span className="manage-users-count">
-              {filteredUsers.length} Pengguna
-            </span>
-
+      {/* TABLE */}
+      <section className="finexy-panel finexy-table-panel">
+        <div className="finexy-table-head">
+          <div>
+            <h2>Daftar Pengguna Terdaftar</h2>
+            <p>
+              Menampilkan {filteredUsers.length} dari {totalUsers} pengguna
+            </p>
           </div>
 
-
-          {/* FILTER */}
-
-          <div className="manage-users-filter">
-
-            <div className="manage-users-search">
-
-              <SearchIcon />
-
+          <div className="finexy-table-tools">
+            <div className="finexy-mini-search">
+              <Search size={14} />
               <input
                 type="text"
-                placeholder="Cari nama atau email..."
+                placeholder="Cari nama / email / induk..."
                 value={search}
-                onChange={
-                  (event) =>
-                    setSearch(
-                      event.target.value
-                    )
-                }
+                onChange={(e) => setSearch(e.target.value)}
               />
-
             </div>
 
-
-            <select
-              value={roleFilter}
-              onChange={
-                (event) =>
-                  setRoleFilter(
-                    event.target.value
-                  )
-              }
-            >
-
-              <option>
-                Semua Role
-              </option>
-
-              <option>
-                Administrator
-              </option>
-
-              <option>
-                Superadmin
-              </option>
-
-            </select>
-
-
-            <select
-              value={statusFilter}
-              onChange={
-                (event) =>
-                  setStatusFilter(
-                    event.target.value
-                  )
-              }
-            >
-
-              <option>
-                Semua Status
-              </option>
-
-              <option>
-                Aktif
-              </option>
-
-              <option>
-                Menunggu Aktivasi
-              </option>
-
-              <option>
-                Nonaktif
-              </option>
-
-            </select>
-
-
-            <button
-              type="button"
-              className="manage-users-reset"
-              onClick={
-                resetFilters
-              }
-            >
-              Reset Filter
-            </button>
-
-          </div>
-
-
-          {/* =========================
-              TABLE
-          ========================= */}
-
-          <div className="manage-users-table-wrapper">
-
-            <table className="manage-users-table">
-
-              <thead>
-
-                <tr>
-                  <th>PENGGUNA</th>
-                  <th>EMAIL</th>
-                  <th>ROLE</th>
-                  <th>STATUS</th>
-                  <th>AKTIVITAS TERAKHIR</th>
-                  <th>AKSI</th>
-                </tr>
-
-              </thead>
-
-
-              <tbody>
-
-                {filteredUsers.map(
-                  (user) => {
-
-                    const statusClass =
-                      user.status === 'Aktif'
-                        ? 'active'
-                        : user.status ===
-                            'Menunggu Aktivasi'
-                          ? 'pending'
-                          : 'inactive'
-
-
-                    return (
-                      <tr key={user.id}>
-
-                        {/* USER */}
-
-                        <td>
-
-                          <div className="manage-users-user">
-
-                            <div className="manage-users-avatar">
-                              {user.initials}
-                            </div>
-
-                            <strong>
-                              {user.name}
-                            </strong>
-
-                          </div>
-
-                        </td>
-
-
-                        {/* EMAIL */}
-
-                        <td>
-                          {user.email}
-                        </td>
-
-
-                        {/* ROLE */}
-
-                        <td>
-
-                          <span
-                            className={
-                              user.role ===
-                              'Superadmin'
-
-                                ? 'manage-users-role superadmin'
-
-                                : 'manage-users-role'
-                            }
-                          >
-                            {user.role}
-                          </span>
-
-                        </td>
-
-
-                        {/* STATUS */}
-
-                        <td>
-
-                          <span
-                            className={`manage-users-status ${statusClass}`}
-                          >
-
-                            <span />
-
-                            {user.status}
-
-                          </span>
-
-                        </td>
-
-
-                        {/* LAST ACTIVE */}
-
-                        <td>
-                          {user.lastActive}
-                        </td>
-
-
-                        {/* ACTION */}
-
-                        <td>
-
-                          <div className="manage-users-actions">
-
-                            <button
-                              type="button"
-                              className="manage-users-edit-button"
-                              onClick={() =>
-                                openEditModal(
-                                  user
-                                )
-                              }
-                            >
-                              Edit
-                            </button>
-
-
-                            {/* PENDING */}
-
-                            {user.status ===
-                              'Menunggu Aktivasi' &&
-                              user.accountCode && (
-
-                              <button
-                                type="button"
-                                className="manage-users-code-button"
-                                onClick={() =>
-                                  openCodeModal(
-                                    user
-                                  )
-                                }
-                              >
-                                Kode Akun
-                              </button>
-
-                            )}
-
-
-                            {/* ACTIVE / INACTIVE */}
-
-                            {user.role !==
-                              'Superadmin' &&
-                              user.status !==
-                                'Menunggu Aktivasi' && (
-
-                              <button
-                                type="button"
-                                className={
-                                  user.status ===
-                                  'Aktif'
-
-                                    ? 'manage-users-status-button deactivate'
-
-                                    : 'manage-users-status-button activate'
-                                }
-                                onClick={() =>
-                                  openStatusConfirm(
-                                    user
-                                  )
-                                }
-                              >
-
-                                {user.status ===
-                                'Aktif'
-                                  ? 'Nonaktifkan'
-                                  : 'Aktifkan'}
-
-                              </button>
-
-                            )}
-
-                          </div>
-
-                        </td>
-
-                      </tr>
-                    )
-                  }
-                )}
-
-
-                {filteredUsers.length === 0 && (
-
-                  <tr>
-
-                    <td
-                      colSpan="6"
-                      className="manage-users-empty"
-                    >
-                      Tidak ada pengguna yang sesuai dengan filter.
-                    </td>
-
-                  </tr>
-
-                )}
-
-              </tbody>
-
-            </table>
-
-          </div>
-
-        </section>
-
-      </main>
-
-
-      {/* =========================
-          ADD / EDIT MODAL
-      ========================= */}
-
-      {showUserModal && (
-
-        <div className="manage-users-modal-overlay">
-
-          <div className="manage-users-modal">
-
-            <div className="manage-users-modal-header">
-
-              <div>
-
-                <h2>
-
-                  {modalMode === 'add'
-                    ? 'Tambah Pengguna'
-                    : 'Edit Pengguna'}
-
-                </h2>
-
-
-                <p>
-
-                  {modalMode === 'add'
-                    ? 'Tambahkan akun baru ke SIPRESTASI.'
-                    : 'Perbarui informasi dan role pengguna.'}
-
-                </p>
-
-              </div>
-
-
+            <div className="finexy-filter-select">
+              <Filter size={14} />
+              <select
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value)}
+              >
+                <option value="Semua Role">Semua Role</option>
+                <option value="superadmin">Superadmin</option>
+                <option value="admin">Administrator</option>
+                <option value="dosen">Dosen</option>
+                <option value="mahasiswa">Mahasiswa</option>
+              </select>
+            </div>
+
+            <div className="finexy-filter-select">
+              <Filter size={14} />
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="Semua Status">Semua Status</option>
+                <option value="Aktif">Aktif</option>
+                <option value="Nonaktif">Nonaktif</option>
+              </select>
+            </div>
+
+            {(search || roleFilter !== 'Semua Role' || statusFilter !== 'Semua Status') && (
               <button
                 type="button"
-                className="manage-users-modal-close"
-                onClick={() =>
-                  setShowUserModal(
-                    false
-                  )
-                }
+                className="finexy-row-btn"
+                onClick={resetFilters}
               >
-                ×
+                <X size={13} />
+                <span>Reset</span>
               </button>
+            )}
+          </div>
+        </div>
 
+        <div className="finexy-table-wrap">
+          <table className="finexy-table">
+            <thead>
+              <tr>
+                <th>Pengguna</th>
+                <th>Email</th>
+                <th>NIM / NIDN</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Terdaftar</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="finexy-table-empty">
+                    Memuat data pengguna...
+                  </td>
+                </tr>
+              ) : filteredUsers.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="finexy-table-empty">
+                    Tidak ada pengguna yang sesuai dengan filter.
+                  </td>
+                </tr>
+              ) : (
+                filteredUsers.map((u) => {
+                  const isSelf = Number(currentUser?.user_id) === u.id
+                  const rolePillClass =
+                    u.roleKey === 'superadmin'
+                      ? 'approved'
+                      : u.roleKey === 'admin'
+                        ? 'review'
+                        : u.roleKey === 'dosen'
+                          ? 'revision'
+                          : 'neutral'
+
+                  return (
+                    <tr key={u.id}>
+                      <td>
+                        <div className="finexy-student-cell">
+                          <div className="finexy-student-avatar">
+                            {u.initials}
+                          </div>
+                          <div>
+                            <strong>
+                              {u.name} {isSelf ? '(Anda)' : ''}
+                            </strong>
+                            <span>
+                              {u.isKaprodi ? 'Kaprodi' : `Angkatan/Thn ${u.year}`}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+                      <td>{u.email}</td>
+                      <td className="finexy-td-nim">{u.induk}</td>
+                      <td>
+                        <span className={`finexy-status-pill ${rolePillClass}`}>
+                          {u.roleLabel}
+                          {u.isKaprodi ? ' • Kaprodi' : ''}
+                        </span>
+                      </td>
+                      <td>
+                        <span
+                          className={`finexy-status-pill ${
+                            u.isActive ? 'approved' : 'revision'
+                          }`}
+                        >
+                          {u.statusLabel}
+                        </span>
+                      </td>
+                      <td>{u.createdAt}</td>
+                      <td>
+                        <div className="finexy-row-actions">
+                          <button
+                            type="button"
+                            className="finexy-row-btn"
+                            disabled={isSelf}
+                            title={
+                              isSelf
+                                ? 'Tidak dapat mengubah role akun sendiri'
+                                : 'Ubah role / hak akses'
+                            }
+                            onClick={() => openEditModal(u)}
+                          >
+                            Edit Role
+                          </button>
+
+                          <button
+                            type="button"
+                            className={`finexy-row-btn ${u.isActive ? '' : 'primary'}`}
+                            disabled={isSelf}
+                            title={
+                              isSelf
+                                ? 'Tidak dapat menonaktifkan akun sendiri'
+                                : u.isActive
+                                  ? 'Nonaktifkan akun'
+                                  : 'Aktifkan akun'
+                            }
+                            onClick={() => {
+                              setSelectedUser(u)
+                              setModalType('status')
+                            }}
+                          >
+                            {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                          </button>
+
+                          <button
+                            type="button"
+                            className="finexy-row-btn danger"
+                            disabled={isSelf}
+                            title={
+                              isSelf
+                                ? 'Tidak dapat menghapus akun sendiri'
+                                : 'Hapus pengguna'
+                            }
+                            onClick={() => {
+                              setSelectedUser(u)
+                              setModalType('delete')
+                            }}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* MODAL ADD / EDIT */}
+      {(modalType === 'add' || modalType === 'edit') && (
+        <div
+          className="finexy-modal-backdrop"
+          onClick={() => !submitting && setModalType(null)}
+        >
+          <div className="finexy-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="finexy-modal-icon burgundy">
+              <UserPlus size={20} />
             </div>
+            <h3>
+              {modalType === 'add' ? 'Tambah Pengguna Baru' : `Ubah Role: ${selectedUser?.name}`}
+            </h3>
+            <p>
+              {modalType === 'add'
+                ? 'Buat akun baru untuk Administrator, Dosen, Mahasiswa, atau Superadmin.'
+                : 'Perbarui peran dan hak akses pengguna pada sistem SIPRESTASI.'}
+            </p>
 
+            <form onSubmit={handleSaveUser} className="finexy-schedule-form">
+              {modalType === 'add' && (
+                <>
+                  <label>
+                    <span>Nama Lengkap</span>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Masukkan nama lengkap"
+                      value={formData.name}
+                      onChange={(e) =>
+                        setFormData((p) => ({ ...p, name: e.target.value }))
+                      }
+                    />
+                  </label>
 
-            <div className="manage-users-form">
+                  <label>
+                    <span>Alamat Email</span>
+                    <input
+                      type="email"
+                      required
+                      placeholder="nama@pradita.ac.id"
+                      value={formData.email}
+                      onChange={(e) =>
+                        setFormData((p) => ({ ...p, email: e.target.value }))
+                      }
+                    />
+                  </label>
 
-              {/* NAME */}
+                  <div className="finexy-schedule-row">
+                    <label>
+                      <span>NIM / NIDN (Opsional)</span>
+                      <input
+                        type="text"
+                        placeholder="Nomor induk"
+                        value={formData.induk}
+                        onChange={(e) =>
+                          setFormData((p) => ({ ...p, induk: e.target.value }))
+                        }
+                      />
+                    </label>
+
+                    <label>
+                      <span>Angkatan / Tahun</span>
+                      <input
+                        type="text"
+                        placeholder="2025"
+                        value={formData.year}
+                        onChange={(e) =>
+                          setFormData((p) => ({ ...p, year: e.target.value }))
+                        }
+                      />
+                    </label>
+                  </div>
+                </>
+              )}
 
               <label>
-
-                <span>
-                  Nama Lengkap
-                </span>
-
-                <input
-                  type="text"
-                  placeholder="Masukkan nama lengkap"
-                  value={
-                    formData.name
-                  }
-                  onChange={
-                    (event) =>
-                      setFormData({
-                        ...formData,
-                        name:
-                          event.target
-                            .value,
-                      })
-                  }
-                />
-
-              </label>
-
-
-              {/* EMAIL */}
-
-              <label>
-
-                <span>
-                  Email
-                </span>
-
-                <input
-                  type="email"
-                  placeholder="nama@pradita.ac.id"
-                  value={
-                    formData.email
-                  }
-                  onChange={
-                    (event) =>
-                      setFormData({
-                        ...formData,
-                        email:
-                          event.target
-                            .value,
-                      })
-                  }
-                />
-
-              </label>
-
-
-              {/* ROLE */}
-
-              <label>
-
-                <span>
-                  Role
-                </span>
-
+                <span>Peran (Role)</span>
                 <select
-                  value={
-                    formData.role
-                  }
-                  onChange={
-                    (event) =>
-                      setFormData({
-                        ...formData,
-                        role:
-                          event.target
-                            .value,
-                      })
+                  value={formData.role}
+                  onChange={(e) =>
+                    setFormData((p) => ({
+                      ...p,
+                      role: e.target.value,
+                      is_kaprodi: e.target.value === 'dosen' ? p.is_kaprodi : false,
+                    }))
                   }
                 >
-
-                  <option>
-                    Administrator
-                  </option>
-
-                  <option>
-                    Superadmin
-                  </option>
-
+                  <option value="admin">Administrator</option>
+                  <option value="dosen">Dosen</option>
+                  <option value="mahasiswa">Mahasiswa</option>
+                  <option value="superadmin">Superadmin</option>
                 </select>
-
               </label>
 
+              {formData.role === 'dosen' && (
+                <label className="finexy-checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={formData.is_kaprodi}
+                    onChange={(e) =>
+                      setFormData((p) => ({ ...p, is_kaprodi: e.target.checked }))
+                    }
+                  />
+                  <span>Tetapkan sebagai Kaprodi</span>
+                </label>
+              )}
+
+              {modalType === 'add' && (
+                <label>
+                  <span>Password Awal (Opsional, minimal 8 karakter)</span>
+                  <input
+                    type="password"
+                    minLength={8}
+                    placeholder="Kosongkan untuk generate otomatis"
+                    value={formData.password}
+                    onChange={(e) =>
+                      setFormData((p) => ({ ...p, password: e.target.value }))
+                    }
+                  />
+                </label>
+              )}
+
+              <div className="finexy-modal-actions">
+                <button
+                  type="button"
+                  className="finexy-btn-ghost"
+                  disabled={submitting}
+                  onClick={() => setModalType(null)}
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="finexy-btn-solid"
+                  disabled={submitting}
+                >
+                  {submitting
+                    ? 'Menyimpan...'
+                    : modalType === 'add'
+                      ? 'Tambah Pengguna'
+                      : 'Simpan Role'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL CONFIRM STATUS */}
+      {modalType === 'status' && selectedUser && (
+        <div
+          className="finexy-modal-backdrop"
+          onClick={() => !submitting && setModalType(null)}
+        >
+          <div className="finexy-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className={`finexy-modal-icon ${selectedUser.isActive ? 'amber' : 'green'}`}>
+              <ShieldCheck size={20} />
             </div>
-
-
-            <div className="manage-users-modal-actions">
-
+            <h3>
+              {selectedUser.isActive ? 'Nonaktifkan Pengguna?' : 'Aktifkan Pengguna?'}
+            </h3>
+            <p>
+              {selectedUser.isActive
+                ? `Akun ${selectedUser.name} (${selectedUser.email}) akan langsung kehilangan akses login ke SIPRESTASI.`
+                : `Akun ${selectedUser.name} (${selectedUser.email}) akan diaktifkan kembali.`}
+            </p>
+            <div className="finexy-modal-actions">
               <button
                 type="button"
-                className="manage-users-modal-cancel"
-                onClick={() =>
-                  setShowUserModal(
-                    false
-                  )
-                }
+                className="finexy-btn-ghost"
+                disabled={submitting}
+                onClick={() => setModalType(null)}
               >
                 Batal
               </button>
-
-
               <button
                 type="button"
-                className="manage-users-modal-save"
-                disabled={
-                  !formData.name.trim() ||
-                  !formData.email.trim()
-                }
-                onClick={
-                  handleSaveUser
-                }
+                className={selectedUser.isActive ? 'finexy-btn-danger' : 'finexy-btn-solid'}
+                disabled={submitting}
+                onClick={handleConfirmToggleStatus}
               >
-
-                {modalMode === 'add'
-                  ? 'Tambah Pengguna'
-                  : 'Simpan Perubahan'}
-
+                {submitting
+                  ? 'Memproses...'
+                  : selectedUser.isActive
+                    ? 'Ya, Nonaktifkan'
+                    : 'Ya, Aktifkan'}
               </button>
-
             </div>
-
           </div>
-
         </div>
-
       )}
 
-
-      {/* =========================
-          ACCOUNT CODE MODAL
-      ========================= */}
-
-      {showCodeModal &&
-        codeUser && (
-
-        <div className="manage-users-modal-overlay">
-
-          <div className="manage-users-confirm-modal manage-users-code-modal">
-
-            <div className="manage-users-confirm-icon">
-              <ShieldIcon />
+      {/* MODAL CONFIRM DELETE */}
+      {modalType === 'delete' && selectedUser && (
+        <div
+          className="finexy-modal-backdrop"
+          onClick={() => !submitting && setModalType(null)}
+        >
+          <div className="finexy-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="finexy-modal-icon amber">
+              <Trash2 size={20} />
             </div>
-
-
-            <h2>
-
-              {codeModalMode ===
-              'created'
-                ? 'Akun Berhasil Dibuat'
-                : 'Kode Akun'}
-
-            </h2>
-
-
+            <h3>Hapus Pengguna?</h3>
             <p>
-
-              {codeModalMode ===
-              'created'
-                ? 'Akun baru berhasil dibuat dan sedang menunggu aktivasi pengguna.'
-                : 'Informasi kode akun pengguna yang masih menunggu aktivasi.'}
-
+              Pengguna <strong>{selectedUser.name}</strong> akan dihapus dari daftar aktif. Riwayat pengajuan &amp; ranking yang sudah ada tetap aman di arsip database.
             </p>
-
-
-            <div className="manage-users-code-meta">
-
-              <div>
-                <span>Nama</span>
-                <strong>
-                  {codeUser.name}
-                </strong>
-              </div>
-
-
-              <div>
-                <span>Email</span>
-                <strong>
-                  {codeUser.email}
-                </strong>
-              </div>
-
-
-              <div>
-                <span>Role</span>
-                <strong>
-                  {codeUser.role}
-                </strong>
-              </div>
-
-
-              <div>
-                <span>Status</span>
-
-                <strong className="manage-users-code-pending">
-                  Menunggu Aktivasi
-                </strong>
-
-              </div>
-
-            </div>
-
-
-            <div className="manage-users-code-box">
-
-              <span>
-                Kode Akun
-              </span>
-
-
-              <strong>
-                {codeUser.accountCode}
-              </strong>
-
-            </div>
-
-
-            <p className="manage-users-code-note">
-
-              Simpan kode akun ini sebagai identitas akun baru.
-              Akun belum dapat digunakan sampai pengguna menyelesaikan proses aktivasi.
-
-            </p>
-
-
-            <div className="manage-users-confirm-actions">
-
+            <div className="finexy-modal-actions">
               <button
                 type="button"
-                className="manage-users-modal-cancel"
-                onClick={
-                  closeCodeModal
-                }
-              >
-                Tutup
-              </button>
-
-
-              <button
-                type="button"
-                className="manage-users-modal-save"
-                onClick={
-                  handleCopyCode
-                }
-              >
-
-                {codeCopied
-                  ? 'Kode Disalin ✓'
-                  : 'Salin Kode'}
-
-              </button>
-
-            </div>
-
-          </div>
-
-        </div>
-
-      )}
-
-
-      {/* =========================
-          CONFIRM STATUS
-      ========================= */}
-
-      {showConfirmModal &&
-        selectedUser && (
-
-        <div className="manage-users-modal-overlay">
-
-          <div className="manage-users-confirm-modal">
-
-            <div className="manage-users-confirm-icon">
-              <ShieldIcon />
-            </div>
-
-
-            <h2>
-
-              {selectedUser.status ===
-              'Aktif'
-                ? 'Nonaktifkan Pengguna?'
-                : 'Aktifkan Pengguna?'}
-
-            </h2>
-
-
-            <p>
-
-              {selectedUser.status ===
-              'Aktif'
-                ? `Akun ${selectedUser.name} tidak dapat mengakses SIPRESTASI setelah dinonaktifkan.`
-                : `Akun ${selectedUser.name} akan kembali mendapatkan akses ke SIPRESTASI.`}
-
-            </p>
-
-
-            <div className="manage-users-confirm-actions">
-
-              <button
-                type="button"
-                className="manage-users-modal-cancel"
-                onClick={() => {
-
-                  setShowConfirmModal(
-                    false
-                  )
-
-                  setSelectedUser(
-                    null
-                  )
-
-                }}
+                className="finexy-btn-ghost"
+                disabled={submitting}
+                onClick={() => setModalType(null)}
               >
                 Batal
               </button>
-
-
               <button
                 type="button"
-                className="manage-users-modal-save"
-                onClick={
-                  handleToggleStatus
-                }
+                className="finexy-btn-danger"
+                disabled={submitting}
+                onClick={handleConfirmDelete}
               >
-
-                {selectedUser.status ===
-                'Aktif'
-                  ? 'Ya, Nonaktifkan'
-                  : 'Ya, Aktifkan'}
-
+                {submitting ? 'Menghapus...' : 'Ya, Hapus Pengguna'}
               </button>
-
             </div>
-
           </div>
-
         </div>
-
       )}
-
-    </div>
+    </AdminShell>
   )
 }
-
-
-/* =========================
-   SUMMARY CARD
-========================= */
-
-function SummaryCard({
-  title,
-  value,
-  description,
-  icon,
-}) {
-  return (
-    <article className="manage-users-summary-card">
-
-      <div>
-
-        <span>
-          {title}
-        </span>
-
-        <strong>
-          {value}
-        </strong>
-
-        <p>
-          {description}
-        </p>
-
-      </div>
-
-
-      <div className="manage-users-summary-icon">
-        {icon}
-      </div>
-
-    </article>
-  )
-}
-
-
-/* =========================
-   ICONS
-========================= */
-
-function SearchIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="17"
-      height="17"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-    >
-      <circle
-        cx="11"
-        cy="11"
-        r="7"
-      />
-
-      <path d="m20 20-4-4" />
-    </svg>
-  )
-}
-
-
-function UsersIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="22"
-      height="22"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle
-        cx="9"
-        cy="8"
-        r="3"
-      />
-
-      <path d="M3.5 19c.5-3 2.5-5 5.5-5s5 2 5.5 5" />
-
-      <circle
-        cx="17"
-        cy="9"
-        r="2.2"
-      />
-
-      <path d="M15.5 14.5c2.8-.8 5 .8 5.5 3.5" />
-    </svg>
-  )
-}
-
-
-function AdminIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="22"
-      height="22"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle
-        cx="12"
-        cy="8"
-        r="3"
-      />
-
-      <path d="M6 20c.5-4 2.5-6 6-6s5.5 2 6 6" />
-    </svg>
-  )
-}
-
-
-function ShieldIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="22"
-      height="22"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M12 3 19 6v5c0 5-3 8-7 10-4-2-7-5-7-10V6l7-3Z" />
-
-      <path d="m9 12 2 2 4-4" />
-    </svg>
-  )
-}
-
-
-function ActiveIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="22"
-      height="22"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle
-        cx="12"
-        cy="12"
-        r="8"
-      />
-
-      <path d="m8.5 12 2.3 2.3 4.8-5" />
-    </svg>
-  )
-}
-
-
-function PendingIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="22"
-      height="22"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle
-        cx="12"
-        cy="12"
-        r="8"
-      />
-
-      <path d="M12 8v4l2.5 1.5" />
-    </svg>
-  )
-}
-
 
 export default KelolaPengguna

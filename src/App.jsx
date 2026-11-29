@@ -51,15 +51,6 @@ import SuperadminDashboard from './pages/superadmin/SuperadminDashboard'
 import SuperadminKelolaPengguna from './pages/superadmin/KelolaPengguna'
 import SuperadminKelolaMahasiswa from './pages/superadmin/KelolaMahasiswa'
 import SuperadminKelolaKonten from './pages/superadmin/KelolaKonten'
-import SuperadminProfile from './pages/superadmin/SuperadminProfile'
-import SuperadminDaftarMapres from './pages/superadmin/DaftarMapres'
-import SuperadminPeringkatTahap1 from './pages/superadmin/PeringkatTahap1'
-import SuperadminVerifikasiPengajuan from './pages/superadmin/VerifikasiPengajuan'
-import SuperadminLihatDetail from './pages/superadmin/LihatDetail'
-import SuperadminTinjauRevisi from './pages/superadmin/TinjauRevisi'
-import SuperadminPraditaValue from './pages/superadmin/PraditaValue'
-import SuperadminDetailPraditaValue from './pages/superadmin/DetailPraditaValue'
-import SuperadminHasilSeleksi from './pages/superadmin/HasilSeleksi'
 import ErrorBoundary from './components/ErrorBoundary'
 
 function App() {
@@ -295,47 +286,52 @@ function App() {
 
         <Route
           path="/superadmin/profile"
-          element={<SuperadminProfile />}
+          element={<AdminProfile />}
         />
 
         <Route
           path="/superadmin/daftar-mapres"
-          element={<SuperadminDaftarMapres />}
+          element={<AdminDaftarMapres />}
         />
 
         <Route
           path="/superadmin/daftar-mapres/ranking"
-          element={<SuperadminPeringkatTahap1 />}
+          element={<AdminPeringkatTahap1 />}
+        />
+
+        <Route
+          path="/superadmin/peringkat-tahap-1"
+          element={<AdminPeringkatTahap1 />}
         />
 
         <Route
           path="/superadmin/daftar-mapres/:nim/verifikasi"
-          element={<SuperadminVerifikasiPengajuan />}
+          element={<AdminVerifikasiPengajuan />}
         />
 
         <Route
           path="/superadmin/daftar-mapres/:nim/detail"
-          element={<SuperadminLihatDetail />}
+          element={<AdminLihatDetail />}
         />
 
         <Route
           path="/superadmin/daftar-mapres/:nim/revisi"
-          element={<SuperadminTinjauRevisi />}
+          element={<AdminTinjauRevisi />}
         />
 
         <Route
           path="/superadmin/pradita-value"
-          element={<SuperadminPraditaValue />}
+          element={<AdminPraditaValue />}
         />
 
         <Route
           path="/superadmin/pradita-value/:nim"
-          element={<SuperadminDetailPraditaValue />}
+          element={<AdminDetailPraditaValue />}
         />
 
         <Route
           path="/superadmin/hasil-seleksi"
-          element={<SuperadminHasilSeleksi />}
+          element={<AdminHasilSeleksi />}
         />
       </Route>
 

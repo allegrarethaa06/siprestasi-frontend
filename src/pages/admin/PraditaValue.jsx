@@ -11,7 +11,7 @@ import {
   Users,
 } from 'lucide-react'
 
-import AdminShell from '../../components/admin/AdminShell'
+import AdminShell, { usePortalShell } from '../../components/admin/AdminShell'
 import {
   closeSelectionPeriod,
   fetchAdminFinalists,
@@ -22,6 +22,7 @@ import './PraditaValue.css'
 
 function PraditaValue() {
   const navigate = useNavigate()
+  const { basePath } = usePortalShell()
 
   const [selectedYear, setSelectedYear] = useState('2024')
   const [serverFinalists, setServerFinalists] = useState([])
@@ -351,7 +352,7 @@ function PraditaValue() {
                           type="button"
                           className="finexy-row-btn primary"
                           onClick={() =>
-                            navigate(`/admin/pradita-value/${student.nim}`)
+                            navigate(`${basePath}/pradita-value/${student.nim}`)
                           }
                         >
                           <span>{getActionLabel(student)}</span>

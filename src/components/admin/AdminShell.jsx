@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   BarChart3,
@@ -6,11 +6,14 @@ import {
   Calendar,
   ChevronDown,
   FileCheck2,
+  FileText,
+  GraduationCap,
   HelpCircle,
   LayoutGrid,
   LogOut,
   Search,
   Settings,
+  ShieldCheck,
   Trophy,
   Upload,
   Users,
@@ -23,10 +26,27 @@ import {
   fetchCurrentPeriod,
   savePeriodSchedule,
 } from '../../data/admin'
+import { SuperadminContext } from '../../data/superadmin'
 import { api } from '../../api'
 import logoSiprestasi from '../../assets/branding/logo-siprestasi.png'
 
 import '../../pages/admin/Admin_dashboard.css'
+
+export function usePortalShell() {
+  const location = useLocation()
+  const adminCtx = useContext(AdminContext)
+  const superadminCtx = useContext(SuperadminContext)
+  const isSuperadmin = location.pathname.startsWith('/superadmin')
+  const ctx = isSuperadmin ? superadminCtx : adminCtx
+
+  return {
+    isSuperadmin,
+    basePath: isSuperadmin ? '/superadmin' : '/admin',
+    loginPath: isSuperadmin ? '/superadmin/login' : '/admin/login',
+    user: ctx?.user || null,
+    setProfile: ctx?.setProfile,
+  }
+}
 
 export default function AdminShell({
   children,
@@ -36,16 +56,21 @@ export default function AdminShell({
 }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const adminCtx = useContext(AdminContext)
-  const user = adminCtx?.user
-  const displayName = user?.name || user?.nama || user?.username || 'Administrator'
+  const searchInputRef = useRef(null)
+  const { isSuperadmin, basePath, loginPath, user } = usePortalShell()
+  const displayName =
+    user?.name ||
+    user?.nama ||
+    user?.username ||
+    (isSuperadmin ? 'Super Administrator' : 'Administrator')
+  const roleSubtitle = isSuperadmin ? 'Super Administrator' : 'Administrator'
   const initials =
     displayName
       .split(' ')
       .filter(Boolean)
       .slice(0, 2)
       .map((p) => p[0]?.toUpperCase())
-      .join('') || 'A'
+      .join('') || (isSuperadmin ? 'SA' : 'A')
 
   const [internalSearch, setInternalSearch] = useState('')
   const [reviewCount, setReviewCount] = useState(0)
@@ -54,11 +79,23 @@ export default function AdminShell({
   const [showStudentUpload, setShowStudentUpload] = useState(false)
   const [showScheduleModal, setShowScheduleModal] = useState(false)
   const [scheduleSubmitting, setScheduleSubmitting] = useState(false)
+  const [scheduleError, setScheduleError] = useState('')
   const [scheduleForm, setScheduleForm] = useState({
     tahun_ajaran: '2025/2026',
     tanggal_mulai: '',
     tanggal_selesai: '',
   })
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        searchInputRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -104,12 +141,12 @@ export default function AdminShell({
   )
 
   const isVerifikasiSection =
-    location.pathname.startsWith('/admin/daftar-mapres') &&
+    location.pathname.startsWith(`${basePath}/daftar-mapres`) &&
     !location.pathname.includes('/ranking')
 
   const isRankingSection =
-    location.pathname.includes('/admin/peringkat-tahap-1') ||
-    location.pathname.includes('/admin/daftar-mapres/ranking')
+    location.pathname.includes(`${basePath}/peringkat-tahap-1`) ||
+    location.pathname.includes(`${basePath}/daftar-mapres/ranking`)
 
   const handleLogout = async () => {
     try {
@@ -117,18 +154,26 @@ export default function AdminShell({
     } catch {
       // ignore
     }
-    navigate('/admin/login')
+    if (isSuperadmin) {
+      localStorage.removeItem('siprestasi_superadmin_auth')
+      localStorage.removeItem('siprestasi_superadmin_profile')
+    } else {
+      localStorage.removeItem('siprestasi_admin_profile')
+    }
+    navigate(loginPath, { replace: true })
   }
 
   const handleSaveSchedule = async (e) => {
     e.preventDefault()
     setScheduleSubmitting(true)
+    setScheduleError('')
     try {
       const res = await savePeriodSchedule(scheduleForm)
       if (res?.data) setServerPeriod(res.data)
       setShowScheduleModal(false)
-    } catch {
-      // ignore
+      window.dispatchEvent(new CustomEvent('siprestasi:refresh-portal'))
+    } catch (err) {
+      setScheduleError(err?.message || 'Gagal menyimpan jadwal periode.')
     } finally {
       setScheduleSubmitting(false)
     }
@@ -149,7 +194,7 @@ export default function AdminShell({
       <header className="finexy-topbar">
         <div
           className="finexy-topbar-brand"
-          onClick={() => navigate('/admin/dashboard')}
+          onClick={() => navigate(`${basePath}/dashboard`)}
         >
           <img
             src={logoSiprestasi}
@@ -157,19 +202,22 @@ export default function AdminShell({
             className="finexy-brand-logo"
           />
           <div className="finexy-brand-divider" />
-          <span className="finexy-brand-tag">Admin Prodi</span>
+          <span className="finexy-brand-tag">
+            {isSuperadmin ? 'Superadmin' : 'Admin Prodi'}
+          </span>
         </div>
 
         <div className="finexy-topbar-search">
           <Search size={16} className="finexy-search-icon" />
           <input
+            ref={searchInputRef}
             type="text"
             placeholder={searchPlaceholder}
             value={activeSearch}
             onChange={(e) => handleSearchInput(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !onSearchChange && activeSearch.trim()) {
-                navigate('/admin/daftar-mapres')
+                navigate(`${basePath}/daftar-mapres`)
               }
             }}
           />
@@ -200,7 +248,9 @@ export default function AdminShell({
                     className="finexy-notif-item"
                     onClick={() => {
                       setShowNotifications(false)
-                      navigate('/admin/daftar-mapres')
+                      navigate(`${basePath}/daftar-mapres`, {
+                        state: { statusFilter: 'Perlu Ditinjau' },
+                      })
                     }}
                   >
                     <span className="finexy-notif-bullet" />
@@ -228,12 +278,12 @@ export default function AdminShell({
           <button
             type="button"
             className="finexy-profile-pill"
-            onClick={() => navigate('/admin/profile')}
+            onClick={() => navigate(`${basePath}/profile`)}
           >
             <div className="finexy-profile-avatar">{initials}</div>
             <div className="finexy-profile-info">
               <strong>{displayName}</strong>
-              <span>Administrator</span>
+              <span>{roleSubtitle}</span>
             </div>
             <ChevronDown size={15} className="finexy-profile-chevron" />
           </button>
@@ -247,7 +297,7 @@ export default function AdminShell({
             <span className="finexy-sidebar-label">Menu Utama</span>
 
             <NavLink
-              to="/admin/dashboard"
+              to={`${basePath}/dashboard`}
               className={({ isActive }) =>
                 `finexy-nav-item ${isActive ? 'active' : ''}`
               }
@@ -257,7 +307,7 @@ export default function AdminShell({
             </NavLink>
 
             <NavLink
-              to="/admin/daftar-mapres"
+              to={`${basePath}/daftar-mapres`}
               end
               className={() =>
                 `finexy-nav-item ${isVerifikasiSection ? 'active' : ''}`
@@ -271,7 +321,11 @@ export default function AdminShell({
             </NavLink>
 
             <NavLink
-              to="/admin/peringkat-tahap-1"
+              to={
+                isSuperadmin
+                  ? '/superadmin/daftar-mapres/ranking'
+                  : '/admin/peringkat-tahap-1'
+              }
               className={() =>
                 `finexy-nav-item ${isRankingSection ? 'active' : ''}`
               }
@@ -281,7 +335,7 @@ export default function AdminShell({
             </NavLink>
 
             <NavLink
-              to="/admin/pradita-value"
+              to={`${basePath}/pradita-value`}
               className={({ isActive }) =>
                 `finexy-nav-item ${isActive ? 'active' : ''}`
               }
@@ -294,7 +348,7 @@ export default function AdminShell({
             </NavLink>
 
             <NavLink
-              to="/admin/hasil-seleksi"
+              to={`${basePath}/hasil-seleksi`}
               className={({ isActive }) =>
                 `finexy-nav-item ${isActive ? 'active' : ''}`
               }
@@ -303,6 +357,42 @@ export default function AdminShell({
               <span>Hasil Akhir</span>
             </NavLink>
           </div>
+
+          {isSuperadmin && (
+            <div className="finexy-sidebar-group">
+              <span className="finexy-sidebar-label">Kelola Sistem</span>
+
+              <NavLink
+                to="/superadmin/kelola-pengguna"
+                className={({ isActive }) =>
+                  `finexy-nav-item ${isActive ? 'active' : ''}`
+                }
+              >
+                <ShieldCheck size={18} />
+                <span>Kelola Pengguna</span>
+              </NavLink>
+
+              <NavLink
+                to="/superadmin/kelola-mahasiswa"
+                className={({ isActive }) =>
+                  `finexy-nav-item ${isActive ? 'active' : ''}`
+                }
+              >
+                <GraduationCap size={18} />
+                <span>Kelola Mahasiswa</span>
+              </NavLink>
+
+              <NavLink
+                to="/superadmin/kelola-konten"
+                className={({ isActive }) =>
+                  `finexy-nav-item ${isActive ? 'active' : ''}`
+                }
+              >
+                <FileText size={18} />
+                <span>Kelola Konten</span>
+              </NavLink>
+            </div>
+          )}
 
           <div className="finexy-sidebar-group">
             <span className="finexy-sidebar-label">Kelola Data</span>
@@ -330,7 +420,7 @@ export default function AdminShell({
             <span className="finexy-sidebar-label">Umum</span>
 
             <NavLink
-              to="/admin/profile"
+              to={`${basePath}/profile`}
               className={({ isActive }) =>
                 `finexy-nav-item ${isActive ? 'active' : ''}`
               }
@@ -365,6 +455,15 @@ export default function AdminShell({
             </div>
             <h3>Atur Jadwal Periode Seleksi</h3>
             <p>Tentukan tahun ajaran serta rentang tanggal pelaksanaan seleksi Tahap 1.</p>
+
+            {scheduleError && (
+              <div className="finexy-alert-banner error" style={{ marginBottom: 12 }}>
+                <span>{scheduleError}</span>
+                <button type="button" onClick={() => setScheduleError('')}>
+                  ✕
+                </button>
+              </div>
+            )}
 
             <form onSubmit={handleSaveSchedule} className="finexy-schedule-form">
               <label>
@@ -440,7 +539,11 @@ export default function AdminShell({
       <StudentUploadModal
         isOpen={showStudentUpload}
         onClose={() => setShowStudentUpload(false)}
-        onUploadComplete={() => {}}
+        onUploadComplete={(result) => {
+          window.dispatchEvent(
+            new CustomEvent('siprestasi:refresh-portal', { detail: result })
+          )
+        }}
       />
     </div>
   )

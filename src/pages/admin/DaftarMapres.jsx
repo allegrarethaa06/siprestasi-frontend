@@ -15,13 +15,14 @@ import {
   X,
 } from 'lucide-react'
 
-import AdminShell from '../../components/admin/AdminShell'
+import AdminShell, { usePortalShell } from '../../components/admin/AdminShell'
 import { fetchAdminSubmissions } from '../../data/admin'
 import './DaftarMapres.css'
 
 function DaftarMapres() {
   const navigate = useNavigate()
   const location = useLocation()
+  const { isSuperadmin, basePath } = usePortalShell()
   const [search, setSearch] = useState('')
   const [angkatan, setAngkatan] = useState('Semua')
   const [status, setStatus] = useState(location.state?.statusFilter || 'Semua')
@@ -189,7 +190,13 @@ function DaftarMapres() {
           <button
             type="button"
             className="finexy-stage-btn primary"
-            onClick={() => navigate('/admin/peringkat-tahap-1')}
+            onClick={() =>
+              navigate(
+                isSuperadmin
+                  ? '/superadmin/daftar-mapres/ranking'
+                  : '/admin/peringkat-tahap-1'
+              )
+            }
           >
             <BarChart3 size={15} />
             <span>Lihat Peringkat Tahap 1</span>
@@ -402,15 +409,15 @@ function DaftarMapres() {
                             e.stopPropagation()
                             if (actionLabel === 'Verifikasi') {
                               navigate(
-                                `/admin/daftar-mapres/${student.nim}/verifikasi`
+                                `${basePath}/daftar-mapres/${student.nim}/verifikasi`
                               )
                             } else if (actionLabel === 'Tinjau Revisi') {
                               navigate(
-                                `/admin/daftar-mapres/${student.nim}/revisi`
+                                `${basePath}/daftar-mapres/${student.nim}/revisi`
                               )
                             } else {
                               navigate(
-                                `/admin/daftar-mapres/${student.nim}/detail`
+                                `${basePath}/daftar-mapres/${student.nim}/detail`
                               )
                             }
                           }}

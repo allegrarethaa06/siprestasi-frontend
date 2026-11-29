@@ -1,23 +1,59 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  CheckCircle2,
+  Eye,
+  FileCheck2,
+  Filter,
+  GraduationCap,
+  Layers,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react'
 
-import SuperadminNavbar from '../../components/superadmin/SuperadminNavbar'
-import SuperadminHeader from '../../components/superadmin/SuperadminHeader'
-import { fetchUsers } from '../../data/superadmin'
+import AdminShell from '../../components/admin/AdminShell'
+import {
+  createSuperadminUser,
+  deleteSuperadminUser,
+  fetchUsers,
+  updateSuperadminUserStatus,
+  verifyKrsManual,
+} from '../../data/superadmin'
 
-import StudentFormModal from '../../components/superadmin/StudentFormModal'
-import StudentDetailModal from '../../components/superadmin/StudentDetailModal'
-
-import './KelolaMahasiswa.css'
-
+const KRS_LABELS = {
+  terverifikasi: 'Terverifikasi',
+  pending: 'Menunggu Verifikasi',
+  ditolak: 'Ditolak',
+}
 
 function KelolaMahasiswa() {
   const [students, setStudents] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [feedback, setFeedback] = useState(null)
 
-  useEffect(() => {
-    let cancelled = false
+  const [search, setSearch] = useState('')
+  const [yearFilter, setYearFilter] = useState('Semua Angkatan')
+  const [krsFilter, setKrsFilter] = useState('Semua Status')
+
+  // Modal: null | 'add' | 'detail' | 'delete'
+  const [modalType, setModalType] = useState(null)
+  const [selectedStudent, setSelectedStudent] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
+
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    nim: '',
+    angkatan: '2025',
+    password: '',
+  })
+
+  const loadStudents = useCallback(() => {
+    setLoading(true)
     fetchUsers({ role: 'mahasiswa', per_page: 100 })
       .then((res) => {
-        if (!cancelled && res?.data) {
+        if (Array.isArray(res?.data)) {
           const mapped = res.data.map((u) => {
             const initials = u.name
               ? u.name
@@ -28,587 +64,696 @@ function KelolaMahasiswa() {
                   .join('')
                   .toUpperCase()
               : 'M'
+            const nim = u.induk || (u.email ? u.email.split('@')[0] : '-')
             return {
-              id: u.user_id || u.id,
+              id: Number(u.user_id || u.id),
               initials: initials || 'M',
-              name: u.name,
-              nim: u.nim || (u.email ? u.email.split('@')[0] : ''),
-              prodi: u.prodi || 'S1 Sistem Informasi',
-              angkatan: String(u.year || u.angkatan || ''),
-              status: u.is_active === false ? 'Nonaktif' : 'Aktif',
+              name: u.name || '-',
+              email: u.email || '-',
+              nim,
+              prodi: 'S1 Sistem Informasi',
+              angkatan: String(u.year || '-'),
+              isActive: u.is_active !== false,
+              statusLabel: u.is_active === false ? 'Nonaktif' : 'Aktif',
+              krsStatus: u.status_verifikasi || 'pending',
+              hasKrs: Boolean(u.krs_path),
+              krsUrl: u.krs_path ? `/api/admin/users/${u.user_id}/krs` : null,
             }
           })
           setStudents(mapped)
         }
       })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
+      .catch((err) => {
+        setFeedback({
+          type: 'error',
+          text: err?.message || 'Gagal memuat data mahasiswa.',
+        })
+      })
+      .finally(() => setLoading(false))
   }, [])
 
-  // --- stats dihitung dari data backend ---
+  useEffect(() => {
+    loadStudents()
+  }, [loadStudents])
+
   const totalStudents = students.length
-  const countByYear = (yr) => students.filter(s => s.angkatan === String(yr)).length
-
-  const [search, setSearch] = useState('')
-  const [yearFilter, setYearFilter] = useState('Semua Angkatan')
-
-  const [showFormModal, setShowFormModal] = useState(false)
-  const [showDetailModal, setShowDetailModal] = useState(false)
-
-  const [formMode, setFormMode] = useState('add')
-  const [selectedStudent, setSelectedStudent] = useState(null)
-
-  const [formData, setFormData] = useState({
-    name: '',
-    nim: '',
-    prodi: 'S1 Sistem Informasi',
-    angkatan: '2024',
-  })
-
+  const countByYear = (yr) => students.filter((s) => s.angkatan === String(yr)).length
 
   const filteredStudents = useMemo(() => {
     const keyword = search.toLowerCase().trim()
-
     return students.filter((student) => {
       const matchSearch =
+        !keyword ||
         student.name.toLowerCase().includes(keyword) ||
-        student.nim.toLowerCase().includes(keyword)
+        String(student.nim).toLowerCase().includes(keyword) ||
+        student.email.toLowerCase().includes(keyword)
 
       const matchYear =
-        yearFilter === 'Semua Angkatan' ||
-        student.angkatan === yearFilter
+        yearFilter === 'Semua Angkatan' || student.angkatan === yearFilter
 
-      return matchSearch && matchYear
+      const matchKrs =
+        krsFilter === 'Semua Status' || student.krsStatus === krsFilter
+
+      return matchSearch && matchYear && matchKrs
     })
-  }, [
-    students,
-    search,
-    yearFilter,
-  ])
-
-
-  const createInitials = (name) => {
-    return name
-      .split(' ')
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((word) => word.charAt(0))
-      .join('')
-      .toUpperCase()
-  }
-
+  }, [students, search, yearFilter, krsFilter])
 
   const resetFilter = () => {
     setSearch('')
     setYearFilter('Semua Angkatan')
+    setKrsFilter('Semua Status')
   }
 
-
-  /* =========================
-     ADD
-  ========================= */
-
-  const openAddModal = () => {
-    setFormMode('add')
-    setSelectedStudent(null)
-
-    setFormData({
-      name: '',
-      nim: '',
-      prodi: 'S1 Sistem Informasi',
-      angkatan: '2024',
-    })
-
-    setShowFormModal(true)
-  }
-
-
-  /* =========================
-     EDIT
-  ========================= */
-
-  const openEditModal = (student) => {
-    setFormMode('edit')
-    setSelectedStudent(student)
-
-    setFormData({
-      name: student.name,
-      nim: student.nim,
-      prodi: student.prodi,
-      angkatan: student.angkatan,
-    })
-
-    setShowDetailModal(false)
-    setShowFormModal(true)
-  }
-
-
-  /* =========================
-     DETAIL
-  ========================= */
-
-  const openDetailModal = (student) => {
-    setSelectedStudent(student)
-    setShowDetailModal(true)
-  }
-
-
-  /* =========================
-     SAVE
-  ========================= */
-
-  const handleSaveStudent = () => {
-    if (
-      !formData.name.trim() ||
-      !formData.nim.trim()
-    ) {
-      return
-    }
-
-
-    if (formMode === 'add') {
-      const newStudent = {
-        id: Date.now(),
-        initials: createInitials(formData.name),
+  const handleAddStudent = async (e) => {
+    e.preventDefault()
+    setSubmitting(true)
+    setFeedback(null)
+    try {
+      const payload = {
         name: formData.name.trim(),
-        nim: formData.nim.trim(),
-        prodi: formData.prodi,
-        angkatan: formData.angkatan,
-        status: 'Aktif',
+        email: formData.email.trim(),
+        role: 'mahasiswa',
+        induk: formData.nim.trim(),
+        year: formData.angkatan,
       }
-
-      setStudents((current) => [
-        ...current,
-        newStudent,
-      ])
+      if (formData.password.trim()) {
+        payload.password = formData.password
+      }
+      await createSuperadminUser(payload)
+      setFeedback({
+        type: 'success',
+        text: `Mahasiswa ${payload.name} (${payload.induk}) berhasil ditambahkan.`,
+      })
+      setModalType(null)
+      setFormData({
+        name: '',
+        email: '',
+        nim: '',
+        angkatan: '2025',
+        password: '',
+      })
+      loadStudents()
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Gagal menambahkan mahasiswa.',
+      })
+    } finally {
+      setSubmitting(false)
     }
-
-
-    if (
-      formMode === 'edit' &&
-      selectedStudent
-    ) {
-      setStudents((current) =>
-        current.map((student) =>
-          student.id === selectedStudent.id
-            ? {
-                ...student,
-                initials: createInitials(formData.name),
-                name: formData.name.trim(),
-                nim: formData.nim.trim(),
-                prodi: formData.prodi,
-                angkatan: formData.angkatan,
-              }
-            : student
-        )
-      )
-    }
-
-
-    setShowFormModal(false)
-    setSelectedStudent(null)
   }
 
+  const handleVerifyKrs = async (student, status) => {
+    setSubmitting(true)
+    setFeedback(null)
+    try {
+      await verifyKrsManual(student.id, status)
+      setFeedback({
+        type: 'success',
+        text: `Status verifikasi KRS ${student.name} diubah menjadi ${KRS_LABELS[status] || status}.`,
+      })
+      if (selectedStudent?.id === student.id) {
+        setSelectedStudent((prev) => (prev ? { ...prev, krsStatus: status } : prev))
+      }
+      loadStudents()
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Gagal memperbarui status KRS.',
+      })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleToggleActive = async (student) => {
+    setSubmitting(true)
+    setFeedback(null)
+    try {
+      const nextActive = !student.isActive
+      await updateSuperadminUserStatus(student.id, nextActive)
+      setFeedback({
+        type: 'success',
+        text: `Akun ${student.name} diubah menjadi ${nextActive ? 'Aktif' : 'Nonaktif'}.`,
+      })
+      if (selectedStudent?.id === student.id) {
+        setSelectedStudent((prev) =>
+          prev
+            ? {
+                ...prev,
+                isActive: nextActive,
+                statusLabel: nextActive ? 'Aktif' : 'Nonaktif',
+              }
+            : prev
+        )
+      }
+      loadStudents()
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Gagal mengubah status akun mahasiswa.',
+      })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleDeleteStudent = async () => {
+    if (!selectedStudent) return
+    setSubmitting(true)
+    setFeedback(null)
+    try {
+      await deleteSuperadminUser(selectedStudent.id)
+      setFeedback({
+        type: 'success',
+        text: `Akun mahasiswa ${selectedStudent.name} berhasil dihapus.`,
+      })
+      setModalType(null)
+      setSelectedStudent(null)
+      loadStudents()
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || 'Gagal menghapus akun mahasiswa.',
+      })
+      setModalType(null)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const summaryCards = [
+    {
+      title: 'Total Mahasiswa',
+      value: totalStudents,
+      badge: 'Terdaftar',
+      badgeType: 'neutral',
+      footer: 'Seluruh akun mahasiswa aktif & nonaktif',
+      onClick: resetFilter,
+      Icon: GraduationCap,
+    },
+    {
+      title: 'Angkatan 2024',
+      value: countByYear(2024),
+      badge: 'Cohort 2024',
+      badgeType: 'rose',
+      footer: 'Mahasiswa terdaftar angkatan 2024',
+      onClick: () => setYearFilter('2024'),
+      Icon: Layers,
+    },
+    {
+      title: 'Angkatan 2025',
+      value: countByYear(2025),
+      badge: 'Cohort 2025',
+      badgeType: 'amber',
+      footer: 'Mahasiswa terdaftar angkatan 2025',
+      onClick: () => setYearFilter('2025'),
+      Icon: Layers,
+    },
+    {
+      title: 'Angkatan 2026',
+      value: countByYear(2026),
+      badge: 'Cohort 2026',
+      badgeType: 'green',
+      footer: 'Mahasiswa terdaftar angkatan 2026',
+      onClick: () => setYearFilter('2026'),
+      Icon: Layers,
+    },
+  ]
 
   return (
-    <div className="manage-students-page">
+    <AdminShell
+      searchValue={search}
+      onSearchChange={setSearch}
+      searchPlaceholder="Cari nama, NIM, atau email mahasiswa..."
+    >
+      {/* PAGE HEADER */}
+      <div className="finexy-page-header">
+        <div>
+          <h1>Kelola Data Mahasiswa</h1>
+          <p>
+            Pantau mahasiswa terdaftar, tinjau berkas KRS, verifikasi akun, dan tambah mahasiswa baru.
+          </p>
+        </div>
 
-      {/* =========================
-          HEADER
-      ========================= */}
-
-      <div className="admin-top-section">
-
-        <SuperadminNavbar />
-
-        <SuperadminHeader
-          title="Kelola Mahasiswa"
-          description="Kelola data mahasiswa yang terdaftar pada SIPRESTASI."
-          metaStage="Data Mahasiswa"
-          metaInfo={`${totalStudents} mahasiswa terdaftar`}
-          actionLabel="Tambah Mahasiswa"
-          onActionClick={openAddModal}
-        />
-
+        <div className="finexy-header-controls">
+          <button
+            type="button"
+            className="finexy-stage-btn primary"
+            onClick={() => {
+              setFormData({
+                name: '',
+                email: '',
+                nim: '',
+                angkatan: '2025',
+                password: '',
+              })
+              setModalType('add')
+            }}
+          >
+            <Plus size={15} />
+            <span>Tambah Mahasiswa</span>
+          </button>
+        </div>
       </div>
 
+      {feedback && (
+        <div className={`finexy-alert-banner ${feedback.type}`}>
+          <span>{feedback.text}</span>
+          <button type="button" onClick={() => setFeedback(null)}>
+            ✕
+          </button>
+        </div>
+      )}
 
-      {/* =========================
-          CONTENT
-      ========================= */}
+      {/* 4 STAT CARDS */}
+      <section className="finexy-stats-row">
+        {summaryCards.map((card) => {
+          const IconComp = card.Icon
+          return (
+            <article
+              key={card.title}
+              className="finexy-stat-card"
+              style={{ cursor: 'pointer' }}
+              onClick={card.onClick}
+            >
+              <div className="finexy-stat-top">
+                <span>{card.title}</span>
+                <div className="finexy-stat-icon">
+                  <IconComp size={18} />
+                </div>
+              </div>
+              <div className="finexy-stat-middle">
+                <strong>{card.value}</strong>
+                <span className={`finexy-stat-badge ${card.badgeType}`}>
+                  {card.badge}
+                </span>
+              </div>
+              <p className="finexy-stat-foot">{card.footer}</p>
+            </article>
+          )
+        })}
+      </section>
 
-      <main className="manage-students-content">
-
-        {/* SUMMARY */}
-
-        <section className="manage-students-summary-grid">
-
-          <SummaryCard
-            title="Total Mahasiswa"
-            value={totalStudents}
-            description="Seluruh mahasiswa terdaftar"
-            icon={<StudentIcon />}
-          />
-
-          <SummaryCard
-            title="Angkatan 2024"
-            value={countByYear(2024)}
-            description="Mahasiswa aktif"
-            icon={<CohortIcon />}
-          />
-
-          <SummaryCard
-            title="Angkatan 2025"
-            value={countByYear(2025)}
-            description="Mahasiswa aktif"
-            icon={<CohortIcon />}
-          />
-
-          <SummaryCard
-            title="Angkatan 2026"
-            value={countByYear(2026)}
-            description="Mahasiswa aktif"
-            icon={<CohortIcon />}
-          />
-
-        </section>
-
-
-        {/* =========================
-            TABLE SECTION
-        ========================= */}
-
-        <section className="manage-students-section">
-
-          <div className="manage-students-section-heading">
-
-            <div>
-
-              <h2>
-                Daftar Mahasiswa
-              </h2>
-
-              <p>
-                Cari dan kelola data mahasiswa SIPRESTASI.
-              </p>
-
-            </div>
-
-
-            <span className="manage-students-count">
-              {filteredStudents.length} Data
-            </span>
-
+      {/* TABLE */}
+      <section className="finexy-panel finexy-table-panel">
+        <div className="finexy-table-head">
+          <div>
+            <h2>Daftar Mahasiswa SIPRESTASI</h2>
+            <p>
+              Menampilkan {filteredStudents.length} dari {totalStudents} mahasiswa
+            </p>
           </div>
 
-
-          {/* FILTER */}
-
-          <div className="manage-students-filter">
-
-            <div className="manage-students-search">
-
-              <SearchIcon />
-
+          <div className="finexy-table-tools">
+            <div className="finexy-mini-search">
+              <Search size={14} />
               <input
                 type="text"
-                placeholder="Cari nama atau NIM..."
+                placeholder="Cari nama / NIM / email..."
                 value={search}
-                onChange={(event) =>
-                  setSearch(event.target.value)
-                }
+                onChange={(e) => setSearch(e.target.value)}
               />
-
             </div>
 
+            <div className="finexy-filter-select">
+              <Filter size={14} />
+              <select
+                value={yearFilter}
+                onChange={(e) => setYearFilter(e.target.value)}
+              >
+                <option value="Semua Angkatan">Semua Angkatan</option>
+                <option value="2024">Angkatan 2024</option>
+                <option value="2025">Angkatan 2025</option>
+                <option value="2026">Angkatan 2026</option>
+              </select>
+            </div>
 
-            <select
-              value={yearFilter}
-              onChange={(event) =>
-                setYearFilter(event.target.value)
-              }
-            >
-              <option>Semua Angkatan</option>
-              <option>2024</option>
-              <option>2025</option>
-              <option>2026</option>
-            </select>
+            <div className="finexy-filter-select">
+              <FileCheck2 size={14} />
+              <select
+                value={krsFilter}
+                onChange={(e) => setKrsFilter(e.target.value)}
+              >
+                <option value="Semua Status">Semua Status KRS</option>
+                <option value="terverifikasi">Terverifikasi</option>
+                <option value="pending">Menunggu Verifikasi</option>
+                <option value="ditolak">Ditolak</option>
+              </select>
+            </div>
 
-            <button
-              type="button"
-              className="manage-students-reset"
-              onClick={resetFilter}
-            >
-              Reset Filter
-            </button>
-
+            {(search || yearFilter !== 'Semua Angkatan' || krsFilter !== 'Semua Status') && (
+              <button
+                type="button"
+                className="finexy-row-btn"
+                onClick={resetFilter}
+              >
+                <X size={13} />
+                <span>Reset</span>
+              </button>
+            )}
           </div>
+        </div>
 
-
-          {/* TABLE */}
-
-          <div className="manage-students-table-wrapper">
-
-            <table className="manage-students-table">
-
-              <thead>
+        <div className="finexy-table-wrap">
+          <table className="finexy-table">
+            <thead>
+              <tr>
+                <th>NIM</th>
+                <th>Mahasiswa</th>
+                <th>Angkatan</th>
+                <th>Verifikasi KRS</th>
+                <th>Status Akun</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
                 <tr>
-                  <th>MAHASISWA</th>
-                  <th>NIM</th>
-                  <th>PROGRAM STUDI</th>
-                  <th>ANGKATAN</th>
-                  <th>STATUS</th>
-                  <th>AKSI</th>
+                  <td colSpan={6} className="finexy-table-empty">
+                    Memuat data mahasiswa...
+                  </td>
                 </tr>
-              </thead>
+              ) : filteredStudents.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="finexy-table-empty">
+                    Tidak ada mahasiswa yang sesuai dengan filter.
+                  </td>
+                </tr>
+              ) : (
+                filteredStudents.map((student) => {
+                  const krsPillClass =
+                    student.krsStatus === 'terverifikasi'
+                      ? 'approved'
+                      : student.krsStatus === 'ditolak'
+                        ? 'revision'
+                        : 'review'
 
-
-              <tbody>
-
-                {filteredStudents.map((student) => (
-                  <tr key={student.id}>
-
-                    <td>
-
-                      <div className="manage-students-user">
-
-                        <div className="manage-students-avatar">
-                          {student.initials}
+                  return (
+                    <tr key={student.id}>
+                      <td className="finexy-td-nim">{student.nim}</td>
+                      <td>
+                        <div className="finexy-student-cell">
+                          <div className="finexy-student-avatar">
+                            {student.initials}
+                          </div>
+                          <div>
+                            <strong>{student.name}</strong>
+                            <span>{student.email}</span>
+                          </div>
                         </div>
-
-                        <strong>
-                          {student.name}
-                        </strong>
-
-                      </div>
-
-                    </td>
-
-
-                    <td>
-                      {student.nim}
-                    </td>
-
-
-                    <td>
-                      {student.prodi}
-                    </td>
-
-
-                    <td>
-                      {student.angkatan}
-                    </td>
-
-
-                    <td>
-
-                      <span className="manage-students-status">
-
-                        <span />
-
-                        {student.status}
-
-                      </span>
-
-                    </td>
-
-
-                    <td>
-
-                      <div className="manage-students-actions">
-
-                        <button
-                          type="button"
-                          className="manage-students-detail-button"
-                          onClick={() =>
-                            openDetailModal(student)
-                          }
+                      </td>
+                      <td>{student.angkatan}</td>
+                      <td>
+                        <span className={`finexy-status-pill ${krsPillClass}`}>
+                          {KRS_LABELS[student.krsStatus] || student.krsStatus}
+                        </span>
+                      </td>
+                      <td>
+                        <span
+                          className={`finexy-status-pill ${
+                            student.isActive ? 'approved' : 'revision'
+                          }`}
                         >
-                          Lihat Detail
-                        </button>
+                          {student.statusLabel}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="finexy-row-actions">
+                          <button
+                            type="button"
+                            className="finexy-row-btn primary"
+                            onClick={() => {
+                              setSelectedStudent(student)
+                              setModalType('detail')
+                            }}
+                          >
+                            <Eye size={13} />
+                            <span>Detail &amp; KRS</span>
+                          </button>
 
+                          <button
+                            type="button"
+                            className="finexy-row-btn"
+                            disabled={submitting}
+                            onClick={() => handleToggleActive(student)}
+                          >
+                            {student.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                          </button>
 
-                        <button
-                          type="button"
-                          className="manage-students-edit-button"
-                          onClick={() =>
-                            openEditModal(student)
-                          }
-                        >
-                          Edit
-                        </button>
+                          <button
+                            type="button"
+                            className="finexy-row-btn danger"
+                            disabled={submitting}
+                            onClick={() => {
+                              setSelectedStudent(student)
+                              setModalType('delete')
+                            }}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
-                      </div>
+      {/* MODAL ADD MAHASISWA */}
+      {modalType === 'add' && (
+        <div
+          className="finexy-modal-backdrop"
+          onClick={() => !submitting && setModalType(null)}
+        >
+          <div className="finexy-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="finexy-modal-icon burgundy">
+              <GraduationCap size={20} />
+            </div>
+            <h3>Tambah Mahasiswa Baru</h3>
+            <p>Buat akun mahasiswa yang langsung aktif dan terverifikasi di SIPRESTASI.</p>
 
-                    </td>
+            <form onSubmit={handleAddStudent} className="finexy-schedule-form">
+              <label>
+                <span>Nama Lengkap</span>
+                <input
+                  type="text"
+                  required
+                  placeholder="Masukkan nama lengkap mahasiswa"
+                  value={formData.name}
+                  onChange={(e) =>
+                    setFormData((p) => ({ ...p, name: e.target.value }))
+                  }
+                />
+              </label>
 
-                  </tr>
-                ))}
+              <label>
+                <span>Email Kampus</span>
+                <input
+                  type="email"
+                  required
+                  placeholder="nama@student.pradita.ac.id"
+                  value={formData.email}
+                  onChange={(e) =>
+                    setFormData((p) => ({ ...p, email: e.target.value }))
+                  }
+                />
+              </label>
 
+              <div className="finexy-schedule-row">
+                <label>
+                  <span>NIM</span>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Contoh: 2410101001"
+                    value={formData.nim}
+                    onChange={(e) =>
+                      setFormData((p) => ({ ...p, nim: e.target.value }))
+                    }
+                  />
+                </label>
 
-                {filteredStudents.length === 0 && (
-                  <tr>
+                <label>
+                  <span>Angkatan</span>
+                  <select
+                    value={formData.angkatan}
+                    onChange={(e) =>
+                      setFormData((p) => ({ ...p, angkatan: e.target.value }))
+                    }
+                  >
+                    <option value="2024">2024</option>
+                    <option value="2025">2025</option>
+                    <option value="2026">2026</option>
+                  </select>
+                </label>
+              </div>
 
-                    <td
-                      colSpan="6"
-                      className="manage-students-empty"
-                    >
-                      Tidak ada mahasiswa yang sesuai dengan filter.
-                    </td>
+              <label>
+                <span>Password Awal (Opsional, minimal 8 karakter)</span>
+                <input
+                  type="password"
+                  minLength={8}
+                  placeholder="Kosongkan untuk generate otomatis"
+                  value={formData.password}
+                  onChange={(e) =>
+                    setFormData((p) => ({ ...p, password: e.target.value }))
+                  }
+                />
+              </label>
 
-                  </tr>
-                )}
-
-              </tbody>
-
-            </table>
-
+              <div className="finexy-modal-actions">
+                <button
+                  type="button"
+                  className="finexy-btn-ghost"
+                  disabled={submitting}
+                  onClick={() => setModalType(null)}
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="finexy-btn-solid"
+                  disabled={submitting}
+                >
+                  {submitting ? 'Menyimpan...' : 'Tambah Mahasiswa'}
+                </button>
+              </div>
+            </form>
           </div>
-
-        </section>
-
-      </main>
-
-
-      {/* =========================
-          FORM MODAL
-      ========================= */}
-
-      {showFormModal && (
-        <StudentFormModal
-          mode={formMode}
-          formData={formData}
-          setFormData={setFormData}
-          onClose={() => {
-            setShowFormModal(false)
-            setSelectedStudent(null)
-          }}
-          onSave={handleSaveStudent}
-        />
+        </div>
       )}
 
+      {/* MODAL DETAIL & VERIFIKASI KRS */}
+      {modalType === 'detail' && selectedStudent && (
+        <div
+          className="finexy-modal-backdrop"
+          onClick={() => !submitting && setModalType(null)}
+        >
+          <div className="finexy-modal-card wide" onClick={(e) => e.stopPropagation()}>
+            <div className="finexy-modal-icon burgundy">
+              <CheckCircle2 size={20} />
+            </div>
+            <h3>Detail &amp; Verifikasi KRS Mahasiswa</h3>
+            <p>Periksa identitas akun dan kelola status verifikasi KRS mahasiswa.</p>
 
-      {/* =========================
-          DETAIL MODAL
-      ========================= */}
+            <div className="finexy-detail-grid">
+              <div className="finexy-detail-item">
+                <span>Nama Mahasiswa</span>
+                <strong>{selectedStudent.name}</strong>
+              </div>
+              <div className="finexy-detail-item">
+                <span>NIM</span>
+                <strong>{selectedStudent.nim}</strong>
+              </div>
+              <div className="finexy-detail-item">
+                <span>Email</span>
+                <strong>{selectedStudent.email}</strong>
+              </div>
+              <div className="finexy-detail-item">
+                <span>Angkatan / Status Akun</span>
+                <strong>
+                  {selectedStudent.angkatan} • {selectedStudent.statusLabel}
+                </strong>
+              </div>
+            </div>
 
-      {showDetailModal && (
-        <StudentDetailModal
-          student={selectedStudent}
-          onClose={() => {
-            setShowDetailModal(false)
-            setSelectedStudent(null)
-          }}
-          onEdit={openEditModal}
-        />
+            <div className="finexy-modal-note" style={{ marginBottom: 14 }}>
+              <strong>Status Verifikasi KRS:</strong>{' '}
+              {KRS_LABELS[selectedStudent.krsStatus] || selectedStudent.krsStatus}
+              {selectedStudent.krsUrl ? (
+                <div style={{ marginTop: 8 }}>
+                  <a
+                    href={selectedStudent.krsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="finexy-row-btn"
+                    style={{ display: 'inline-flex', textDecoration: 'none' }}
+                  >
+                    <Eye size={13} />
+                    <span>Buka File KRS</span>
+                  </a>
+                </div>
+              ) : (
+                <div style={{ marginTop: 4 }}>
+                  Mahasiswa ini belum memiliki file KRS tersimpan.
+                </div>
+              )}
+            </div>
+
+            <div className="finexy-modal-actions" style={{ justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className="finexy-btn-solid"
+                  disabled={submitting || selectedStudent.krsStatus === 'terverifikasi'}
+                  onClick={() => handleVerifyKrs(selectedStudent, 'terverifikasi')}
+                >
+                  Setujui KRS
+                </button>
+                <button
+                  type="button"
+                  className="finexy-btn-danger"
+                  disabled={submitting || selectedStudent.krsStatus === 'ditolak'}
+                  onClick={() => handleVerifyKrs(selectedStudent, 'ditolak')}
+                >
+                  Tolak KRS
+                </button>
+              </div>
+
+              <button
+                type="button"
+                className="finexy-btn-ghost"
+                disabled={submitting}
+                onClick={() => setModalType(null)}
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
-    </div>
+      {/* MODAL CONFIRM DELETE */}
+      {modalType === 'delete' && selectedStudent && (
+        <div
+          className="finexy-modal-backdrop"
+          onClick={() => !submitting && setModalType(null)}
+        >
+          <div className="finexy-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="finexy-modal-icon amber">
+              <Trash2 size={20} />
+            </div>
+            <h3>Hapus Akun Mahasiswa?</h3>
+            <p>
+              Akun <strong>{selectedStudent.name}</strong> ({selectedStudent.nim}) akan dihapus (soft delete). Riwayat seleksi yang pernah ada tetap terjaga.
+            </p>
+            <div className="finexy-modal-actions">
+              <button
+                type="button"
+                className="finexy-btn-ghost"
+                disabled={submitting}
+                onClick={() => setModalType(null)}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="finexy-btn-danger"
+                disabled={submitting}
+                onClick={handleDeleteStudent}
+              >
+                {submitting ? 'Menghapus...' : 'Ya, Hapus Mahasiswa'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </AdminShell>
   )
 }
-
-
-/* =========================
-   SUMMARY CARD
-========================= */
-
-function SummaryCard({
-  title,
-  value,
-  description,
-  icon,
-}) {
-  return (
-    <article className="manage-students-summary-card">
-
-      <div>
-
-        <span>
-          {title}
-        </span>
-
-        <strong>
-          {value}
-        </strong>
-
-        <p>
-          {description}
-        </p>
-
-      </div>
-
-
-      <div className="manage-students-summary-icon">
-        {icon}
-      </div>
-
-    </article>
-  )
-}
-
-
-/* =========================
-   ICONS
-========================= */
-
-function SearchIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="17"
-      height="17"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-    >
-      <circle cx="11" cy="11" r="7" />
-      <path d="m20 20-4-4" />
-    </svg>
-  )
-}
-
-
-function StudentIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="22"
-      height="22"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="m3 8 9-5 9 5-9 5-9-5Z" />
-      <path d="M7 11v4c3 2 7 2 10 0v-4" />
-      <path d="M21 8v6" />
-    </svg>
-  )
-}
-
-
-function CohortIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="22"
-      height="22"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="m12 3 8 4-8 4-8-4 8-4Z" />
-      <path d="m4 12 8 4 8-4" />
-      <path d="m4 17 8 4 8-4" />
-    </svg>
-  )
-}
-
 
 export default KelolaMahasiswa

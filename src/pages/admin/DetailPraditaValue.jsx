@@ -12,7 +12,7 @@ import {
   Users,
 } from 'lucide-react'
 
-import AdminShell from '../../components/admin/AdminShell'
+import AdminShell, { usePortalShell } from '../../components/admin/AdminShell'
 import {
   fetchDosenList,
   fetchSubmissionDetail,
@@ -93,6 +93,7 @@ function createEvaluators(serverDetail, angkatan) {
 
 function DetailPraditaValue() {
   const navigate = useNavigate()
+  const { basePath } = usePortalShell()
   const { nim } = useParams()
 
   const [serverDetail, setServerDetail] = useState(null)
@@ -278,7 +279,7 @@ function DetailPraditaValue() {
         <button
           type="button"
           className="verif-back-btn"
-          onClick={() => navigate('/admin/pradita-value')}
+          onClick={() => navigate(`${basePath}/pradita-value`)}
         >
           <ArrowLeft size={15} />
           <span>Kembali ke Pradita Value</span>

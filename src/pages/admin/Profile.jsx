@@ -12,19 +12,18 @@ import {
   User,
 } from 'lucide-react'
 
-import AdminShell from '../../components/admin/AdminShell'
+import AdminShell, { usePortalShell } from '../../components/admin/AdminShell'
 import { api } from '../../api'
-import { useAdmin } from '../../data/admin'
 
 import './Profile.css'
 
 function Profile() {
   const navigate = useNavigate()
-  const adminCtx = useAdmin()
-  const user = adminCtx?.user || {
-    name: 'Administrator',
+  const { isSuperadmin, loginPath, user: shellUser } = usePortalShell()
+  const user = shellUser || {
+    name: isSuperadmin ? 'Super Administrator' : 'Administrator',
     email: '-',
-    role: 'admin',
+    role: isSuperadmin ? 'superadmin' : 'admin',
   }
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
 
@@ -90,7 +89,13 @@ function Profile() {
     } catch {
       // ignore
     }
-    navigate('/admin/login', { replace: true })
+    if (isSuperadmin) {
+      localStorage.removeItem('siprestasi_superadmin_auth')
+      localStorage.removeItem('siprestasi_superadmin_profile')
+    } else {
+      localStorage.removeItem('siprestasi_admin_profile')
+    }
+    navigate(loginPath, { replace: true })
   }
 
   return (

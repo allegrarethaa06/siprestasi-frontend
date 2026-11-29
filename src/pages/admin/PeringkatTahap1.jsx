@@ -12,7 +12,7 @@ import {
   Users,
 } from 'lucide-react'
 
-import AdminShell from '../../components/admin/AdminShell'
+import AdminShell, { usePortalShell } from '../../components/admin/AdminShell'
 import { api } from '../../api'
 import {
   closeSelectionPeriod,
@@ -24,6 +24,7 @@ import './PeringkatTahap1.css'
 
 function PeringkatTahap1() {
   const navigate = useNavigate()
+  const { basePath } = usePortalShell()
 
   const [selectedAngkatan, setSelectedAngkatan] = useState('2024')
   const [serverRanking, setServerRanking] = useState({})
@@ -360,7 +361,7 @@ function PeringkatTahap1() {
                           className="finexy-row-btn"
                           onClick={() =>
                             navigate(
-                              `/admin/daftar-mapres/${student.nim}/detail`
+                              `${basePath}/daftar-mapres/${student.nim}/detail`
                             )
                           }
                         >

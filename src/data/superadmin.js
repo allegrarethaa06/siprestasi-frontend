@@ -11,6 +11,10 @@ export {
   fetchDosenList,
   setLecturers,
   sendPvInvitations,
+  savePeriodSchedule,
+  openSelectionPeriod,
+  closeSelectionPeriod,
+  publishFinalResults,
 } from './admin.js'
 
 export const SuperadminContext = createContext(null)
@@ -50,6 +54,13 @@ export async function deleteSuperadminUser(id) {
   return api(`superadmin/users/${id}`, { method: 'DELETE' })
 }
 
+export async function verifyKrsManual(userId, status) {
+  return api(`admin/users/${userId}/verifikasi-krs`, {
+    method: 'PUT',
+    body: { status },
+  })
+}
+
 export async function fetchSuperadminLogs() {
   return api('superadmin/logs')
 }
@@ -68,4 +79,8 @@ export async function fetchActiveQuestionnaire() {
 
 export async function createQuestionnaire(data) {
   return api('pv-questionnaire', { method: 'POST', body: data })
+}
+
+export async function addQuestionnaireQuestion(quizId, data) {
+  return api(`pv-questionnaire/${quizId}/questions`, { method: 'POST', body: data })
 }

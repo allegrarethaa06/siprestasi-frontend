@@ -11,7 +11,7 @@ import {
   Users,
 } from 'lucide-react'
 
-import AdminShell from '../../components/admin/AdminShell'
+import AdminShell, { usePortalShell } from '../../components/admin/AdminShell'
 import ActionModal from '../../components/admin/ActionModal'
 import DocumentModal from '../../components/admin/DocumentModal'
 import {
@@ -67,6 +67,7 @@ const formatCertLevel = (val) => {
 function LihatDetail() {
   const navigate = useNavigate()
   const { nim } = useParams()
+  const { basePath } = usePortalShell()
 
   const [modalType, setModalType] = useState(null)
   const [revisionNote, setRevisionNote] = useState('')
@@ -210,7 +211,7 @@ function LihatDetail() {
       }
       setModalType(null)
       setRevisionNote('')
-      navigate('/admin/daftar-mapres')
+      navigate(`${basePath}/daftar-mapres`)
       return
     }
     setModalType(null)
@@ -232,7 +233,7 @@ function LihatDetail() {
         <button
           type="button"
           className="verif-back-btn"
-          onClick={() => navigate('/admin/daftar-mapres')}
+          onClick={() => navigate(`${basePath}/daftar-mapres`)}
         >
           <ArrowLeft size={15} />
           <span>Kembali ke Verifikasi Tahap 1</span>

@@ -9,13 +9,14 @@ import {
   Users,
 } from 'lucide-react'
 
-import AdminShell from '../../components/admin/AdminShell'
+import AdminShell, { usePortalShell } from '../../components/admin/AdminShell'
 import { fetchAdminFinalists, publishFinalResults } from '../../data/admin'
 
 import './HasilSeleksi.css'
 
 function HasilSeleksi() {
   const navigate = useNavigate()
+  const { basePath } = usePortalShell()
   const [selectedYear, setSelectedYear] = useState('2024')
   const [serverFinalists, setServerFinalists] = useState([])
   const [isFinalPublished, setIsFinalPublished] = useState(false)
@@ -408,7 +409,7 @@ function HasilSeleksi() {
                           type="button"
                           className="finexy-row-btn"
                           onClick={() =>
-                            navigate(`/admin/pradita-value/${student.nim}`)
+                            navigate(`${basePath}/pradita-value/${student.nim}`)
                           }
                         >
                           <span>Detail</span>
