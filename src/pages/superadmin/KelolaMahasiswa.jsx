@@ -249,6 +249,7 @@ function KelolaMahasiswa() {
       badge: 'Terdaftar',
       badgeType: 'neutral',
       footer: 'Seluruh akun mahasiswa aktif & nonaktif',
+      selected: yearFilter === 'Semua Angkatan' && krsFilter === 'Semua Status',
       onClick: resetFilter,
       Icon: GraduationCap,
     },
@@ -258,6 +259,7 @@ function KelolaMahasiswa() {
       badge: 'Cohort 2024',
       badgeType: 'rose',
       footer: 'Mahasiswa terdaftar angkatan 2024',
+      selected: yearFilter === '2024',
       onClick: () => setYearFilter('2024'),
       Icon: Layers,
     },
@@ -267,6 +269,7 @@ function KelolaMahasiswa() {
       badge: 'Cohort 2025',
       badgeType: 'amber',
       footer: 'Mahasiswa terdaftar angkatan 2025',
+      selected: yearFilter === '2025',
       onClick: () => setYearFilter('2025'),
       Icon: Layers,
     },
@@ -276,6 +279,7 @@ function KelolaMahasiswa() {
       badge: 'Cohort 2026',
       badgeType: 'green',
       footer: 'Mahasiswa terdaftar angkatan 2026',
+      selected: yearFilter === '2026',
       onClick: () => setYearFilter('2026'),
       Icon: Layers,
     },
@@ -333,8 +337,7 @@ function KelolaMahasiswa() {
           return (
             <article
               key={card.title}
-              className="finexy-stat-card"
-              style={{ cursor: 'pointer' }}
+              className={`finexy-stat-card is-clickable ${card.selected ? 'is-selected' : ''}`}
               onClick={card.onClick}
             >
               <div className="finexy-stat-top">

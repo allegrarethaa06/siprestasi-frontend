@@ -429,8 +429,7 @@ function SuperadminDashboard() {
           return (
             <article
               key={card.title}
-              className="finexy-stat-card"
-              style={{ cursor: 'pointer' }}
+              className="finexy-stat-card is-clickable"
               onClick={() => navigate(card.to)}
             >
               <div className="finexy-stat-top">
@@ -527,7 +526,11 @@ function SuperadminDashboard() {
             {quickTasks.map((task) => {
               const TaskIcon = task.Icon
               return (
-                <div key={task.id} className="finexy-task-row">
+                <div
+                  key={task.id}
+                  className="finexy-task-row"
+                  onClick={() => task.onClick?.()}
+                >
                   <div className="finexy-task-icon">
                     <TaskIcon size={18} />
                   </div>

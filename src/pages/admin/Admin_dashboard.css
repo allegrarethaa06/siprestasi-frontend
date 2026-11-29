@@ -473,6 +473,16 @@
 
 .finexy-date-pill:hover {
   border-color: #7C0E44;
+  background: #FFFBFD;
+}
+
+.finexy-date-pill:active,
+.finexy-stage-btn:active,
+.finexy-row-btn:active,
+.finexy-btn-solid:active:not(:disabled),
+.finexy-btn-ghost:active:not(:disabled),
+.finexy-btn-danger:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .finexy-stage-btn {
@@ -556,6 +566,36 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.finexy-stat-card.is-clickable {
+  cursor: pointer;
+}
+
+.finexy-stat-card.is-clickable:hover {
+  border-color: #DCAEC3;
+  background: #FFFBFD;
+  box-shadow: 0 10px 24px rgba(124, 14, 68, 0.09);
+  transform: translateY(-2px);
+}
+
+.finexy-stat-card.is-clickable:active {
+  transform: translateY(0) scale(0.99);
+  box-shadow: 0 4px 12px rgba(124, 14, 68, 0.08);
+}
+
+.finexy-stat-card.is-clickable:hover .finexy-stat-icon,
+.finexy-stat-card.is-selected .finexy-stat-icon {
+  background: #FDF2F7;
+  border-color: #EBCAD9;
+  color: #7C0E44;
+}
+
+.finexy-stat-card.is-selected {
+  border-color: #7C0E44;
+  background: #FFFBFD;
+  box-shadow: 0 6px 18px rgba(124, 14, 68, 0.11);
 }
 
 .finexy-stat-top {
@@ -581,6 +621,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 
 .finexy-stat-middle {
@@ -833,6 +874,14 @@
   border-radius: 14px;
   border: 1px solid #ECEEF4;
   background: #FAFBFD;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+
+.finexy-task-row:hover {
+  border-color: #DCAEC3;
+  background: #FFFBFD;
+  transform: translateY(-1px);
 }
 
 .finexy-task-icon {

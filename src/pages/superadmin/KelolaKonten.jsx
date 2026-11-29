@@ -299,8 +299,7 @@ function KelolaKonten() {
           return (
             <article
               key={card.title}
-              className="finexy-stat-card"
-              style={{ cursor: 'pointer' }}
+              className="finexy-stat-card is-clickable"
               onClick={card.onClick}
             >
               <div className="finexy-stat-top">

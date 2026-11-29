@@ -122,7 +122,11 @@ function KelolaPengguna() {
         String(u.induk).toLowerCase().includes(keyword)
 
       const matchRole =
-        roleFilter === 'Semua Role' || u.roleKey === roleFilter
+        roleFilter === 'Semua Role'
+          ? true
+          : roleFilter === 'pengelola'
+            ? u.roleKey === 'admin' || u.roleKey === 'superadmin'
+            : u.roleKey === roleFilter
 
       const matchStatus =
         statusFilter === 'Semua Status' || u.statusLabel === statusFilter
@@ -268,6 +272,7 @@ function KelolaPengguna() {
       badge: 'Semua Role',
       badgeType: 'neutral',
       footer: 'Seluruh akun terdaftar di sistem',
+      selected: roleFilter === 'Semua Role' && statusFilter === 'Semua Status',
       onClick: resetFilters,
       Icon: Users,
     },
@@ -277,7 +282,8 @@ function KelolaPengguna() {
       badge: 'Pengelola',
       badgeType: 'rose',
       footer: 'Administrator & Superadmin',
-      onClick: () => setRoleFilter('admin'),
+      selected: roleFilter === 'pengelola',
+      onClick: () => setRoleFilter('pengelola'),
       Icon: ShieldCheck,
     },
     {
@@ -286,6 +292,7 @@ function KelolaPengguna() {
       badge: 'Evaluator',
       badgeType: 'amber',
       footer: 'Dosen & Kaprodi Pradita Value',
+      selected: roleFilter === 'dosen',
       onClick: () => setRoleFilter('dosen'),
       Icon: UserCheck,
     },
@@ -295,6 +302,7 @@ function KelolaPengguna() {
       badge: `${totalUsers > 0 ? Math.round((activeCount / totalUsers) * 100) : 0}% Aktif`,
       badgeType: 'green',
       footer: 'Dapat login ke portal',
+      selected: statusFilter === 'Aktif',
       onClick: () => setStatusFilter('Aktif'),
       Icon: CheckCircle2,
     },
@@ -343,8 +351,7 @@ function KelolaPengguna() {
           return (
             <article
               key={card.title}
-              className="finexy-stat-card"
-              style={{ cursor: 'pointer' }}
+              className={`finexy-stat-card is-clickable ${card.selected ? 'is-selected' : ''}`}
               onClick={card.onClick}
             >
               <div className="finexy-stat-top">
@@ -393,6 +400,7 @@ function KelolaPengguna() {
                 onChange={(e) => setRoleFilter(e.target.value)}
               >
                 <option value="Semua Role">Semua Role</option>
+                <option value="pengelola">Admin &amp; Superadmin</option>
                 <option value="superadmin">Superadmin</option>
                 <option value="admin">Administrator</option>
                 <option value="dosen">Dosen</option>
