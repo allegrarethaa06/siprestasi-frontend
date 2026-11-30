@@ -5,13 +5,13 @@
 .ranking-dashboard-page {
   min-height: 100vh;
 
-  background: #ffffff;
+  background: #f6f7fa;
 
   color: #231f20;
 }
 
 .ranking-dashboard-container {
-  width: min(1400px, calc(100% - 64px));
+  width: min(1360px, calc(100% - 64px));
 
   margin: 0 auto;
 }
@@ -23,17 +23,9 @@
 ========================================================= */
 
 .ranking-page-header {
-  padding: 42px 0 40px;
+  padding: 28px 0 30px;
 
-  background:
-    linear-gradient(
-      105deg,
-      #7e1f4e 0%,
-      #914065 32%,
-      #b66f91 58%,
-      #ead2de 82%,
-      #faf6f8 100%
-    );
+  background: linear-gradient(115deg, #7c0e44 0%, #8d1f54 48%, #b14c7b 100%);
 }
 
 
@@ -76,7 +68,7 @@
 
   color: #ffffff;
 
-  font-size: 32px;
+  font-size: 27px;
   font-weight: 700;
 
   line-height: 1.2;
@@ -90,14 +82,13 @@
 .ranking-page-header p {
   max-width: 620px;
 
-  margin: 9px 0 0;
+  margin: 6px 0 0;
 
-  color:
-    rgba(255, 255, 255, 0.82);
+  color: rgba(255, 255, 255, 0.86);
 
-  font-size: 15px;
+  font-size: 14px;
 
-  line-height: 1.55;
+  line-height: 1.5;
 }
 
 
@@ -106,7 +97,7 @@
 ========================================================= */
 
 .ranking-dashboard-main {
-  padding: 32px 0 56px;
+  padding: 24px 0 56px;
 }
 
 
@@ -116,23 +107,24 @@
 
 .ranking-main-status-card {
   display: flex;
-
   align-items: center;
   justify-content: space-between;
-
-  gap: 28px;
-
-  padding: 26px 28px;
-
-  border: 1px solid #e8dde2;
-
-  border-radius: 14px;
-
+  gap: 24px;
+  padding: 22px 26px;
+  border: 1px solid #eceef4;
+  border-left: 4px solid #7c0e44;
+  border-radius: 16px;
   background: #ffffff;
+  box-shadow: 0 4px 16px rgba(17, 24, 39, 0.035);
+}
 
-  box-shadow:
-    0 5px 18px
-    rgba(65, 29, 46, 0.04);
+.ranking-main-status-card.is-revision {
+  border-left-color: #d97706;
+}
+
+.ranking-main-status-card.is-verified,
+.ranking-main-status-card.is-closed {
+  border-left-color: #16a34a;
 }
 
 
@@ -142,26 +134,39 @@
 
 .ranking-main-status-content {
   display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+}
 
-  align-items: center;
-
-  gap: 14px;
-
+.ranking-main-status-body {
   min-width: 0;
 }
 
 .ranking-main-status-icon {
-  width: 40px;
-  height: 40px;
-
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
   display: flex;
-
   align-items: center;
   justify-content: center;
-
   flex-shrink: 0;
+  color: #7c0e44;
+  background: #fdf2f7;
+  border: 1px solid #f2d5e3;
+}
 
-  color: #7e1f4e;
+.ranking-main-status-card.is-revision .ranking-main-status-icon {
+  color: #b45309;
+  background: #fef3c7;
+  border-color: #fde68a;
+}
+
+.ranking-main-status-card.is-verified .ranking-main-status-icon,
+.ranking-main-status-card.is-closed .ranking-main-status-icon {
+  color: #15803d;
+  background: #dcfce7;
+  border-color: #bbf7d0;
 }
 
 .ranking-main-status-icon svg {
@@ -175,38 +180,57 @@
 
 .ranking-main-status-label {
   display: inline-block;
-
-  margin-bottom: 5px;
-
-  color: #2f855a;
-
-  font-size: 11px;
+  margin-bottom: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #fdf2f7;
+  color: #7c0e44;
+  font-size: 10.5px;
   font-weight: 700;
+  letter-spacing: 0.05em;
+}
 
-  letter-spacing: 0.06em;
+.ranking-main-status-card.is-revision .ranking-main-status-label {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.ranking-main-status-card.is-verified .ranking-main-status-label,
+.ranking-main-status-card.is-closed .ranking-main-status-label {
+  background: #dcfce7;
+  color: #166534;
 }
 
 .ranking-main-status-content h2 {
   margin: 0;
-
-  color: #2f292c;
-
-  font-size: 21px;
+  color: #111827;
+  font-size: 19px;
   font-weight: 700;
-
   line-height: 1.3;
 }
 
 .ranking-main-status-content p {
-  max-width: 760px;
+  max-width: 720px;
+  margin: 5px 0 0;
+  color: #6b7280;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
 
-  margin: 7px 0 0;
+.ranking-revision-note-chip {
+  margin-top: 10px;
+  display: inline-block;
+  padding: 7px 12px;
+  border-radius: 9px;
+  background: #fafafa;
+  border: 1px solid #e5e7eb;
+  color: #374151;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
 
-  color: #817a80;
-
-  font-size: 14px;
-
-  line-height: 1.55;
+.ranking-revision-note-chip strong {
+  color: #92400e;
 }
 
 
@@ -215,49 +239,64 @@
 ========================= */
 
 .ranking-detail-button {
-  min-width: 190px;
-  height: 46px;
-
+  min-width: 175px;
+  height: 42px;
   display: inline-flex;
-
   align-items: center;
   justify-content: center;
-
   gap: 8px;
-
   flex-shrink: 0;
-
   padding: 0 18px;
-
-  color: #7e1f4e;
-
-  border: 1px solid #d9bdca;
-
-  border-radius: 9px;
-
-  background: #ffffff;
-
+  color: #7c0e44;
+  border: 1px solid #e4c5d4;
+  border-radius: 10px;
+  background: #fdf2f7;
   font-family: inherit;
-
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
-
   cursor: pointer;
-
-  transition:
-    background 0.18s ease,
-    border-color 0.18s ease,
-    transform 0.18s ease;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
 }
 
 .ranking-detail-button:hover {
-  border-color: #b77a97;
+  border-color: #7c0e44;
+  background: #7c0e44;
+  color: #ffffff;
+}
 
-  background: #faf4f7;
+.ranking-detail-button.is-primary {
+  background: #7c0e44;
+  border-color: #7c0e44;
+  color: #ffffff;
+}
+
+.ranking-detail-button.is-primary:hover {
+  background: #640b36;
+  border-color: #640b36;
 }
 
 .ranking-detail-button:active {
-  transform: translateY(1px);
+  transform: scale(0.98);
+}
+
+.ranking-row-fix-btn {
+  padding: 4px 10px;
+  margin-right: 8px;
+  border-radius: 999px;
+  border: 1px solid #e4c5d4;
+  background: #fdf2f7;
+  color: #7c0e44;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.ranking-row-fix-btn:hover {
+  background: #7c0e44;
+  border-color: #7c0e44;
+  color: #ffffff;
 }
 
 

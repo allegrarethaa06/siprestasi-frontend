@@ -6,13 +6,13 @@
   min-height: 100vh;
   padding: 0 0 60px;
 
-  background: #ffffff;
+  background: #f6f7fa;
 
   color: #231f20;
 }
 
 .finalis-dashboard-container {
-  width: min(1400px, calc(100% - 64px));
+  width: min(1360px, calc(100% - 64px));
 
   margin: 0 auto;
 }
@@ -25,35 +25,11 @@
 .finalis-page-header {
   position: relative;
 
-  margin-left:
-    calc(
-      (100vw - min(1400px, calc(100vw - 64px))) / -2
-    );
-
-  margin-right:
-    calc(
-      (100vw - min(1400px, calc(100vw - 64px))) / -2
-    );
-
-  margin-bottom: 34px;
-
-  padding:
-    42px
-    max(
-      calc((100vw - 1400px) / 2),
-      32px
-    )
-    40px;
-
-  background:
-    linear-gradient(
-      105deg,
-      #7e1f4e 0%,
-      #914065 32%,
-      #b66f91 58%,
-      #ead2de 82%,
-      #faf6f8 100%
-    );
+  margin-left: calc((100vw - min(1360px, calc(100vw - 64px))) / -2);
+  margin-right: calc((100vw - min(1360px, calc(100vw - 64px))) / -2);
+  margin-bottom: 24px;
+  padding: 28px max(calc((100vw - 1360px) / 2), 32px) 30px;
+  background: linear-gradient(115deg, #7c0e44 0%, #8d1f54 48%, #b14c7b 100%);
 }
 
 .finalis-page-header > div {
@@ -95,7 +71,7 @@
 
   color: #ffffff;
 
-  font-size: 32px;
+  font-size: 27px;
   font-weight: 700;
 
   line-height: 1.2;
@@ -104,14 +80,13 @@
 .finalis-page-header p {
   max-width: 620px;
 
-  margin: 9px 0 0;
+  margin: 6px 0 0;
 
-  color:
-    rgba(255, 255, 255, 0.82);
+  color: rgba(255, 255, 255, 0.86);
 
-  font-size: 15px;
+  font-size: 14px;
 
-  line-height: 1.55;
+  line-height: 1.5;
 }
 
 
@@ -1316,26 +1291,15 @@ button.is-active {
 
 .finalis-result-card {
   display: flex;
-
   align-items: center;
   justify-content: space-between;
-
   gap: 32px;
-
-  padding:
-    25px
-    26px;
-
-  border:
-    1px solid #e8dde2;
-
-  border-radius: 14px;
-
+  padding: 22px 26px;
+  border: 1px solid #eceef4;
+  border-left: 4px solid #16a34a;
+  border-radius: 16px;
   background: #ffffff;
-
-  box-shadow:
-    0 4px 16px
-    rgba(65, 29, 46, 0.03);
+  box-shadow: 0 4px 16px rgba(17, 24, 39, 0.035);
 }
 
 .finalis-result-main {

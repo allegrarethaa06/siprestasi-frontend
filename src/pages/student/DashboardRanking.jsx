@@ -268,6 +268,14 @@ function DashboardRanking() {
       portal.period?.is_closed === 't'
   )
 
+  const statusTone = isPeriodClosed
+    ? 'is-closed'
+    : hasRevision
+      ? 'is-revision'
+      : isAllVerified
+        ? 'is-verified'
+        : 'is-pending'
+
   return (
     <div className="ranking-dashboard-page">
 
@@ -309,42 +317,21 @@ function DashboardRanking() {
               STATUS UTAMA
           ========================== */}
 
-          <section
-            className="ranking-main-status-card"
-            style={
-              !isPeriodClosed && hasRevision
-                ? { borderColor: '#F59E0B', background: '#FFFBEB' }
-                : undefined
-            }
-          >
+          <section className={`ranking-main-status-card ${statusTone}`}>
 
             <div className="ranking-main-status-content">
 
-              <div
-                className="ranking-main-status-icon"
-                style={
-                  !isPeriodClosed && hasRevision
-                    ? { background: '#FEF3C7', color: '#D97706' }
-                    : undefined
-                }
-              >
+              <div className="ranking-main-status-icon">
                 {!isPeriodClosed && hasRevision ? (
-                  <AlertCircle size={23} />
+                  <AlertCircle size={21} />
                 ) : (
-                  <CheckCircle2 size={23} />
+                  <CheckCircle2 size={21} />
                 )}
               </div>
 
-              <div>
+              <div className="ranking-main-status-body">
 
-                <span
-                  className="ranking-main-status-label"
-                  style={
-                    !isPeriodClosed && hasRevision
-                      ? { color: '#B45309' }
-                      : undefined
-                  }
-                >
+                <span className="ranking-main-status-label">
                   {isPeriodClosed
                     ? 'HASIL SELEKSI TAHAP 1'
                     : hasRevision
@@ -368,11 +355,17 @@ function DashboardRanking() {
                   {isPeriodClosed
                     ? `Periode Tahap 1 telah selesai. Peringkat Anda pada angkatan: #${portal.rank ?? '-'} dengan Skor Tahap 1: ${portal.rankingResult.tahap1Score ?? '-'} poin. Hanya Top 3 per angkatan yang lanjut ke Tahap 2 (Pradita Value).`
                     : hasRevision
-                      ? `${revisionIndicators.length > 0 ? `Dokumen perlu revisi: ${revisionIndicators.map((i) => i.title).join(', ')}. ` : ''}${revisionNoteText ? `Catatan Admin: "${revisionNoteText}"` : 'Silakan perbaiki dan kirim ulang dokumen yang diminta.'}`
+                      ? `${revisionIndicators.length > 0 ? `Kategori yang perlu diperbaiki: ${revisionIndicators.map((i) => i.title).join(', ')}.` : 'Silakan perbaiki dan kirim ulang dokumen yang diminta.'}`
                       : isAllVerified
                         ? `Seluruh berkas Tahap 1 Anda telah diverifikasi oleh Admin (Skor Tahap 1: ${portal.rankingResult.tahap1Score ?? '-'} poin). Tahap 2 (Pradita Value) akan dibuka apabila Anda masuk Top 3 saat periode Tahap 1 resmi ditutup.`
-                        : 'Hasil ranking belum ditetapkan. Pantau status verifikasi dokumen Anda secara berkala.'}
+                        : 'Berkas Anda sedang ditinjau oleh tim verifikator. Pantau status pemeriksaan secara berkala.'}
                 </p>
+
+                {!isPeriodClosed && hasRevision && revisionNoteText && (
+                  <div className="ranking-revision-note-chip">
+                    <strong>Catatan Admin:</strong> {revisionNoteText}
+                  </div>
+                )}
 
               </div>
 
@@ -381,12 +374,7 @@ function DashboardRanking() {
             {!isPeriodClosed && hasRevision ? (
               <button
                 type="button"
-                className="ranking-detail-button"
-                style={{
-                  background: '#D97706',
-                  color: '#FFFFFF',
-                  borderColor: '#D97706',
-                }}
+                className="ranking-detail-button is-primary"
                 onClick={() =>
                   navigate('/pendaftaran-mapres', {
                     state: {
@@ -396,8 +384,8 @@ function DashboardRanking() {
                   })
                 }
               >
-                Perbaiki Berkas Revisi
-                <ArrowRight size={16} />
+                Perbaiki Berkas
+                <ArrowRight size={15} />
               </button>
             ) : (
               <button
@@ -406,7 +394,7 @@ function DashboardRanking() {
                 onClick={handleViewDetail}
               >
                 Lihat Detail Tahap 1
-                <ArrowRight size={16} />
+                <ArrowRight size={15} />
               </button>
             )}
 
@@ -481,6 +469,22 @@ function DashboardRanking() {
                       </div>
 
                       <div className="ranking-indicator-action">
+                        {item.status === 'revision' && !isPeriodClosed && (
+                          <button
+                            type="button"
+                            className="ranking-row-fix-btn"
+                            onClick={() =>
+                              navigate('/pendaftaran-mapres', {
+                                state: {
+                                  registrationData,
+                                  editSection: item.id,
+                                },
+                              })
+                            }
+                          >
+                            Perbaiki
+                          </button>
+                        )}
                         {renderIndicatorStatus(
                           item.status
                         )}
@@ -524,74 +528,86 @@ function DashboardRanking() {
 
               <div className="ranking-selection-timeline">
 
-
                 {/* TAHAP 1 */}
-
-                <div className="ranking-selection-step is-complete">
-
+                <div
+                  className={`ranking-selection-step ${
+                    isPeriodClosed || isAllVerified
+                      ? 'is-complete'
+                      : 'is-current'
+                  }`}
+                >
                   <div className="ranking-selection-marker-column">
-
                     <div className="ranking-selection-marker">
-                      <CheckCircle2 size={16} />
+                      {isPeriodClosed || isAllVerified ? (
+                        <CheckCircle2 size={16} />
+                      ) : (
+                        1
+                      )}
                     </div>
-
-                    <div className="ranking-selection-line is-complete" />
-
+                    <div
+                      className={`ranking-selection-line ${
+                        isPeriodClosed || isAllVerified ? 'is-complete' : ''
+                      }`}
+                    />
                   </div>
 
                   <div className="ranking-selection-copy">
-
                     <div className="ranking-selection-title-row">
-
-                      <strong>
-                        Tahap 1
-                      </strong>
-
+                      <strong>Tahap 1</strong>
+                      {!isPeriodClosed && !isAllVerified && (
+                        <span>Sekarang</span>
+                      )}
                     </div>
-
                     <p>
-                      Selesai
+                      {isPeriodClosed
+                        ? 'Selesai'
+                        : hasRevision
+                          ? 'Perlu revisi dokumen'
+                          : isAllVerified
+                            ? 'Berkas terverifikasi'
+                            : 'Sedang diverifikasi Admin'}
                     </p>
-
                   </div>
-
                 </div>
 
-
                 {/* RANKING */}
-
-                <div className="ranking-selection-step is-current">
-
+                <div
+                  className={`ranking-selection-step ${
+                    isPeriodClosed
+                      ? 'is-complete'
+                      : isAllVerified
+                        ? 'is-current'
+                        : ''
+                  }`}
+                >
                   <div className="ranking-selection-marker-column">
-
                     <div className="ranking-selection-marker">
-                      2
+                      {isPeriodClosed ? <CheckCircle2 size={16} /> : 2}
                     </div>
-
-                    <div className="ranking-selection-line" />
-
+                    <div
+                      className={`ranking-selection-line ${
+                        isPeriodClosed ? 'is-complete' : ''
+                      }`}
+                    />
                   </div>
 
                   <div className="ranking-selection-copy">
-
                     <div className="ranking-selection-title-row">
-
-                      <strong>
-                        Ranking per Angkatan
-                      </strong>
-
-                      <span>
-                        Sekarang
-                      </span>
-
+                      <strong>Ranking per Angkatan</strong>
+                      {!isPeriodClosed && isAllVerified && (
+                        <span>Sekarang</span>
+                      )}
                     </div>
-
                     <p>
-                      Sedang diproses
+                      {isPeriodClosed
+                        ? 'Peringkat telah ditetapkan'
+                        : hasRevision
+                          ? 'Menunggu perbaikan berkas'
+                          : isAllVerified
+                            ? 'Menunggu penutupan periode'
+                            : 'Menunggu verifikasi Tahap 1'}
                     </p>
-
                   </div>
-
                 </div>
 
 
