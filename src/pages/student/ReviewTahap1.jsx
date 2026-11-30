@@ -504,6 +504,32 @@ function ReviewTahap1() {
             </div>
           </div>
 
+          <div className="review-data-grid review-academic-grid">
+            <div className="review-data-item">
+              <span>
+                IPK Terakhir
+              </span>
+
+              <strong>
+                {student.ipk !== '-' && student.ipk !== undefined && student.ipk !== null
+                  ? `${Number(student.ipk).toFixed(2)} / 4.00`
+                  : 'Belum tersedia'}
+              </strong>
+            </div>
+
+            <div className="review-data-item">
+              <span>
+                Poin SKPI
+              </span>
+
+              <strong>
+                {student.skpi !== '-' && student.skpi !== undefined && student.skpi !== null
+                  ? `${student.skpi} Poin`
+                  : 'Belum tersedia'}
+              </strong>
+            </div>
+          </div>
+
 
         </section>
 

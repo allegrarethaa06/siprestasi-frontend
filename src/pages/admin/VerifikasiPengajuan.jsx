@@ -60,6 +60,32 @@ const formatCertLevel = (val) => {
   return map[val] || val || '-'
 }
 
+export const formatAcademicInfo = (detail) => {
+  const rawIpk =
+    detail?.ipk ??
+    detail?.master?.ipk ??
+    (Number(detail?.documents?.ipk?.ipk_nilai ?? 0) > 0
+      ? detail.documents.ipk.ipk_nilai
+      : null)
+  const rawSkpi =
+    detail?.skpi ??
+    detail?.master?.skpi ??
+    (Number(detail?.documents?.skpi?.skpi_nilai ?? 0) > 0
+      ? detail.documents.skpi.skpi_nilai
+      : null)
+
+  return {
+    ipk:
+      rawIpk !== null && rawIpk !== undefined && rawIpk !== ''
+        ? `${Number(rawIpk).toFixed(2)} / 4.00`
+        : 'Belum tersedia',
+    skpi:
+      rawSkpi !== null && rawSkpi !== undefined && rawSkpi !== ''
+        ? `${rawSkpi} Poin`
+        : 'Belum tersedia',
+  }
+}
+
 function VerifikasiPengajuan() {
   const navigate = useNavigate()
   const { nim } = useParams()
@@ -99,12 +125,16 @@ function VerifikasiPengajuan() {
     formData?.hasOrganisasi === 'ya' ||
     (detail?.documents?.organisasi && !!detail?.documents?.organisasi?.org_file)
 
+  const academic = formatAcademicInfo(detail)
+
   const student = {
     subId: detail?.sub_id,
     name: detail?.name || '',
     nim: detail?.nim || nim || '',
     prodi: 'Sistem Informasi',
     angkatan: detail?.angkatan ? String(detail.angkatan) : '-',
+    ipk: academic.ipk,
+    skpi: academic.skpi,
     status:
       detail?.is_stage1_approved ||
       detail?.status === 'top3' ||
@@ -336,11 +366,13 @@ function VerifikasiPengajuan() {
         title="Data Akademik Mahasiswa"
         rightLabel="Data Terdaftar"
       >
-        <div className="verif-info-grid cols-4">
+        <div className="verif-info-grid cols-3">
           <InfoBox label="Nama Lengkap" value={student.name || '-'} />
           <InfoBox label="NIM" value={student.nim} />
           <InfoBox label="Program Studi" value={student.prodi} />
           <InfoBox label="Tahun Angkatan" value={student.angkatan} />
+          <InfoBox label="IPK Terakhir" value={student.ipk} />
+          <InfoBox label="Poin SKPI" value={student.skpi} />
         </div>
       </VerificationSection>
 

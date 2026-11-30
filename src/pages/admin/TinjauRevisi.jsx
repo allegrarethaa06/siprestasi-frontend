@@ -24,6 +24,7 @@ import {
   InfoBox,
   DocumentRow,
   VerificationCheck,
+  formatAcademicInfo,
 } from './VerifikasiPengajuan'
 
 import './VerifikasiPengajuan.css'
@@ -102,12 +103,16 @@ function TinjauRevisi() {
     formData?.hasOrganisasi === 'ya' ||
     (detail?.documents?.organisasi && !!detail?.documents?.organisasi?.org_file)
 
+  const academic = formatAcademicInfo(detail)
+
   const student = {
     subId: detail?.sub_id,
     name: detail?.name || '',
     nim: detail?.nim || nim || '',
     prodi: 'Sistem Informasi',
     angkatan: detail?.angkatan ? String(detail.angkatan) : '-',
+    ipk: academic.ipk,
+    skpi: academic.skpi,
     initials: detail?.initials || (detail?.name ? detail.name.charAt(0) : 'M'),
     revisionNotes:
       detail?.notes ||
@@ -340,11 +345,13 @@ function TinjauRevisi() {
         title="Data Akademik Mahasiswa"
         rightLabel="Data Terdaftar"
       >
-        <div className="verif-info-grid cols-4">
+        <div className="verif-info-grid cols-3">
           <InfoBox label="Nama Lengkap" value={student.name || '-'} />
           <InfoBox label="NIM" value={student.nim} />
           <InfoBox label="Program Studi" value={student.prodi} />
           <InfoBox label="Tahun Angkatan" value={student.angkatan} />
+          <InfoBox label="IPK Terakhir" value={student.ipk} />
+          <InfoBox label="Poin SKPI" value={student.skpi} />
         </div>
       </VerificationSection>
 

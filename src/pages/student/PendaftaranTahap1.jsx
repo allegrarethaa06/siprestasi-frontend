@@ -960,10 +960,46 @@ function PendaftaranTahap1() {
                   Tersinkron
                 </span>
               </article>
+
+              <article className="academic-data-item">
+                <span className="academic-data-label">
+                  IPK Terakhir
+                </span>
+
+                <strong>
+                  {student.ipk !== '-' && student.ipk !== undefined && student.ipk !== null
+                    ? `${Number(student.ipk).toFixed(2)} / 4.00`
+                    : 'Belum tersedia'}
+                </strong>
+
+                <span className="academic-data-status">
+                  {portal.verificationStatus?.ipk === 'verified'
+                    ? 'Terverifikasi'
+                    : 'Menunggu Data'}
+                </span>
+              </article>
+
+              <article className="academic-data-item">
+                <span className="academic-data-label">
+                  Poin SKPI
+                </span>
+
+                <strong>
+                  {student.skpi !== '-' && student.skpi !== undefined && student.skpi !== null
+                    ? `${student.skpi} Poin`
+                    : 'Belum tersedia'}
+                </strong>
+
+                <span className="academic-data-status">
+                  {portal.verificationStatus?.skpi === 'verified'
+                    ? 'Terverifikasi'
+                    : 'Menunggu Data'}
+                </span>
+              </article>
             </div>
 
             <p className="academic-sync-note">
-              NIM diverifikasi otomatis dari master data akademik mahasiswa.
+              NIM, IPK, dan poin SKPI diverifikasi otomatis dari master data akademik mahasiswa.
             </p>
           </div>
         </section>
